@@ -17,16 +17,6 @@ A cross-platform smart audio ducking utility built with **.NET 10, Avalonia 12, 
 
 </div>
 
-## Screenshots
-
-Choose a ducking preset in the settings window or expand the tuning controls to adjust how long the music stays quiet and how quickly it returns.
-
-![PassVibe on Windows showing three ducking presets, audio sources, and the login startup toggle](assets/screenshots/settings.png)
-
-After hiding the window, right-click the tray icon to pause ducking, reopen settings, or quit.
-
-![Windows tray menu with Open settings, Pause ducking, and Quit](assets/screenshots/tray-menu.png)
-
 ---
 
 ## 🎵 For Everyone Who Loves Music
@@ -46,6 +36,18 @@ Interruptions happen anyway—a sudden call, a quick meeting, or a voice chat wi
 - **🎧 Bluetooth Headphone Quality Protection**: Inspects hardware transport chains (Windows PnP / macOS CoreAudio) to prefer built-in or wired USB microphones automatically, avoiding Bluetooth HFP/HSP profile degradation.
 - **🤝 Baseline-Safe Volume Leasing**: If you manually change your music volume while ducking is active, PassVibe yields immediately and adopts your new level as the baseline for the next turn.
 - **🖥️ Modern Cross-Platform Desktop UI**: Built with **Avalonia 12 + AtomUI (Ant Design)** with native tray/menu bar integration and optional silent login startup on Windows.
+
+---
+
+## Screenshots
+
+Choose a ducking preset in the settings window or expand the tuning controls to adjust how long the music stays quiet and how quickly it returns.
+
+![PassVibe on Windows showing three ducking presets, audio sources, and the login startup toggle](assets/screenshots/settings.png)
+
+After hiding the window, right-click the tray icon to pause ducking, reopen settings, or quit.
+
+![Windows tray menu with Open settings, Pause ducking, and Quit](assets/screenshots/tray-menu.png)
 
 ---
 

@@ -17,16 +17,6 @@
 
 </div>
 
-## 界面预览
-
-在主窗口选择降音强度，或展开「高级微调」调整停顿与恢复时间。
-
-![Windows 设置窗口，显示三档降音预设、音频来源和开机自启开关](assets/screenshots/settings.png)
-
-窗口隐藏到托盘后，可以从右键菜单暂停降音、打开设置或退出。
-
-![Windows 托盘右键菜单](assets/screenshots/tray-menu.png)
-
 ---
 
 ## 🎵 送给爱音乐的你
@@ -46,6 +36,18 @@
 - **🎧 保护蓝牙耳机音质**：通过系统硬件设备树（Windows PnP / macOS CoreAudio 传输类型）自动识别物理内置或 USB 麦克风，默认避开蓝牙免提话筒，避免耳机被强行降级为低音质通话模式。
 - **🤝 不与你抢滑块**：降音期间如果你手动调整了播放器音量，PassVibe 会立即礼让当前轮次，并在下一轮自动以你调整后的音量为新基准。
 - **🖥️ 跨平台现代 UI**：基于 **.NET 10 + Avalonia 12 + AtomUI（Ant Design）** 构建，支持 Windows 与 macOS 原生托盘及 Windows 开机自动启动（静默驻留托盘）。
+
+---
+
+## 界面预览
+
+在主窗口选择降音强度，或展开「高级微调」调整停顿与恢复时间。
+
+![Windows 设置窗口，显示三档降音预设、音频来源和开机自启开关](assets/screenshots/settings.png)
+
+窗口隐藏到托盘后，可以从右键菜单暂停降音、打开设置或退出。
+
+![Windows 托盘右键菜单](assets/screenshots/tray-menu.png)
 
 ---
 
