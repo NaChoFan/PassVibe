@@ -13,7 +13,19 @@ A cross-platform smart audio ducking utility built with **.NET 10, Avalonia 12, 
 
 [简体中文](README.md) · **English**
 
+[Download for Windows or macOS](https://github.com/NaChoFan/PassVibe/releases/latest)
+
 </div>
+
+## Screenshots
+
+Choose a ducking preset in the settings window or expand the tuning controls to adjust how long the music stays quiet and how quickly it returns.
+
+![PassVibe on Windows showing three ducking presets, audio sources, and the login startup toggle](assets/screenshots/settings.png)
+
+After hiding the window, right-click the tray icon to pause ducking, reopen settings, or quit.
+
+![Windows tray menu with Open settings, Pause ducking, and Quit](assets/screenshots/tray-menu.png)
 
 ---
 

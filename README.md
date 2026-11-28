@@ -13,7 +13,19 @@
 
 **简体中文** · [English](README.en.md)
 
+[下载 Windows 或 macOS 版本](https://github.com/NaChoFan/PassVibe/releases/latest)
+
 </div>
+
+## 界面预览
+
+在主窗口选择降音强度，或展开「高级微调」调整停顿与恢复时间。
+
+![Windows 设置窗口，显示三档降音预设、音频来源和开机自启开关](assets/screenshots/settings.png)
+
+窗口隐藏到托盘后，可以从右键菜单暂停降音、打开设置或退出。
+
+![Windows 托盘右键菜单](assets/screenshots/tray-menu.png)
 
 ---
 
