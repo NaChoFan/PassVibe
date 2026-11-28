@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+publish/
+.vs/
+TestResults/
+AGENTS.md
+/docs/
+*.design.html

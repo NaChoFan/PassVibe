@@ -1,0 +1,76 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PassVibe.ViewModels"
+             x:Class="PassVibe.App"
+             x:DataType="vm:SettingsViewModel"
+             RequestedThemeVariant="Light">
+    <Application.Resources>
+        <SolidColorBrush x:Key="BrandCanvasBrush" Color="#F2F6F3" />
+        <SolidColorBrush x:Key="BrandSurfaceBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="BrandFooterBrush" Color="#EDF3EF" />
+        <SolidColorBrush x:Key="BrandBorderBrush" Color="#D5E1D9" />
+        <SolidColorBrush x:Key="BrandDividerBrush" Color="#E6EEE9" />
+        <SolidColorBrush x:Key="BrandInkBrush" Color="#192822" />
+        <SolidColorBrush x:Key="BrandMutedBrush" Color="#52645A" />
+        <SolidColorBrush x:Key="BrandAccentBrush" Color="#176548" />
+        <SolidColorBrush x:Key="BrandAccentSoftBrush" Color="#E4F2EA" />
+        <SolidColorBrush x:Key="BrandAccentBorderBrush" Color="#B6D8C5" />
+        <SolidColorBrush x:Key="BrandBannerIdleBrush" Color="#E1EFE7" />
+        <SolidColorBrush x:Key="BrandBannerDuckingBrush" Color="#D2EBDD" />
+        <SolidColorBrush x:Key="BrandBannerPausedBrush" Color="#E9EEEC" />
+        <SolidColorBrush x:Key="BrandHintBgBrush" Color="#F4F8F5" />
+
+        <!-- Windows 托盘通过 Avalonia 标准菜单呈现器显示 NativeMenu；AtomUI 未提供此呈现器的模板。 -->
+        <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{StaticResource BrandSurfaceBrush}"
+                            BorderBrush="{StaticResource BrandBorderBrush}"
+                            BorderThickness="1" CornerRadius="6" Padding="4" MinWidth="144">
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Style Selector="MenuFlyoutPresenter MenuItem">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="ItemBackground" Padding="12,6" Background="Transparent" CornerRadius="4">
+                        <ContentPresenter Content="{TemplateBinding Header}"
+                                          Foreground="{StaticResource BrandInkBrush}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="MenuFlyoutPresenter MenuItem:selected /template/ Border#ItemBackground">
+            <Setter Property="Background" Value="{StaticResource BrandAccentSoftBrush}" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter Separator">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Height="1" Margin="8,3" Background="{StaticResource BrandDividerBrush}" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </Application.Styles>
+
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <TrayIcon Icon="/Views/PassVibe.ico"
+                      ToolTipText="通透律动 · PassVibe"
+                      Clicked="OnTrayIconClicked">
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <NativeMenuItem Header="打开设置" Click="OnOpenSettingsClicked" />
+                        <NativeMenuItem Header="{Binding ToggleLabel}" Command="{Binding ToggleCommand}" />
+                        <NativeMenuItemSeparator />
+                        <NativeMenuItem Header="退出" Click="OnExitClicked" />
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
+    </TrayIcon.Icons>
+</Application>

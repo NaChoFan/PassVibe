@@ -1,0 +1,500 @@
+<atom:Window xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:atom="https://atomui.net"
+             xmlns:vm="using:PassVibe.ViewModels"
+             mc:Ignorable="d"
+             d:DesignWidth="500"
+             d:DesignHeight="700"
+             x:Class="PassVibe.Views.SettingsWindow"
+             x:DataType="vm:SettingsViewModel"
+             Title="通透律动 · PassVibe"
+             Icon="/Views/PassVibe.ico"
+             Width="500"
+             MinWidth="440"
+             Height="700"
+             MinHeight="430"
+             WindowStartupLocation="CenterScreen"
+             Background="{StaticResource BrandCanvasBrush}">
+    <Design.DataContext>
+        <vm:SettingsViewModel />
+    </Design.DataContext>
+
+    <atom:Window.Styles>
+        <Style Selector="Border.avd-card">
+            <Setter Property="Background" Value="{StaticResource BrandSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+
+        <Style Selector="Border.status-banner">
+            <Setter Property="Background" Value="{StaticResource BrandBannerIdleBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandAccentBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,12" />
+        </Style>
+        <Style Selector="Border.status-banner.ducking">
+            <Setter Property="Background" Value="{StaticResource BrandBannerDuckingBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandAccentBrush}" />
+        </Style>
+        <Style Selector="Border.status-banner.paused">
+            <Setter Property="Background" Value="{StaticResource BrandBannerPausedBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandBorderBrush}" />
+        </Style>
+
+        <Style Selector="Border.status-chip">
+            <Setter Property="Background" Value="#D9FFFFFF" />
+            <Setter Property="BorderBrush" Value="#CBE0D4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="99" />
+            <Setter Property="Padding" Value="10,4" />
+        </Style>
+        <Style Selector="Border.status-chip.speaking">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandAccentBrush}" />
+        </Style>
+
+        <Style Selector="Button.preset-card">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,9" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.preset-card:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#F5FAF7" />
+        </Style>
+        <Style Selector="Button.preset-card.active">
+            <Setter Property="Background" Value="{StaticResource BrandAccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BrandAccentBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+        </Style>
+        <Style Selector="Button.preset-card.active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource BrandAccentSoftBrush}" />
+        </Style>
+
+        <Style Selector="Button.drawer-toggle">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,6,0,2" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.drawer-toggle:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style Selector="Button.inline-link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="Foreground" Value="{StaticResource BrandAccentBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.inline-link:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </atom:Window.Styles>
+
+    <DockPanel LastChildFill="True">
+        <!-- 底部极简即时反馈栏 -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{StaticResource BrandFooterBrush}"
+                BorderBrush="{StaticResource BrandBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,9">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right"
+                           Text="改动自动生效"
+                           FontSize="12"
+                           Foreground="{StaticResource BrandAccentBrush}"
+                           FontWeight="Medium"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0" />
+                <TextBlock Text="{Binding Message}"
+                           FontSize="12"
+                           Foreground="{StaticResource BrandMutedBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- 主内容滚动区 -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,16,20,18" Spacing="12">
+                <!-- 顶部标题 + 主启停开关 -->
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="通透律动"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   Foreground="{StaticResource BrandInkBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="PassVibe"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   Foreground="{StaticResource BrandMutedBrush}"
+                                   VerticalAlignment="Bottom"
+                                   Margin="0,0,0,2" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SwitchStateLabel}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource BrandAccentBrush}"
+                                   VerticalAlignment="Center" />
+                        <atom:ToggleSwitch IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                           VerticalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 1. 精简状态卡：1 行主状态 + 3 枚状态胶囊 + 可展开诊断详情 -->
+                <Border Classes="status-banner"
+                        Classes.ducking="{Binding IsDucking}"
+                        Classes.paused="{Binding !IsEnabled}">
+                    <StackPanel Spacing="9">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Ellipse Grid.Column="0"
+                                     Width="9"
+                                     Height="9"
+                                     Fill="{StaticResource BrandAccentBrush}"
+                                     VerticalAlignment="Center"
+                                     IsVisible="{Binding IsEnabled}" />
+                            <Ellipse Grid.Column="0"
+                                     Width="9"
+                                     Height="9"
+                                     Fill="#8D9E95"
+                                     VerticalAlignment="Center"
+                                     IsVisible="{Binding !IsEnabled}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Status}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource BrandInkBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="2"
+                                    Classes="inline-link"
+                                    Content="{Binding DiagnosticsToggleText}"
+                                    Command="{Binding ToggleDiagnosticsCommand}"
+                                    FontSize="12"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+
+                        <!-- 3 枚紧凑状态胶囊 -->
+                        <WrapPanel Orientation="Horizontal">
+                            <Border Classes="status-chip"
+                                    Classes.speaking="{Binding MicSpeaking}"
+                                    Margin="0,0,6,4">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="麦克风" FontSize="12" Foreground="{StaticResource BrandInkBrush}" />
+                                    <TextBlock Text="{Binding MicChipText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="status-chip"
+                                    Classes.speaking="{Binding PeerSpeaking}"
+                                    Margin="0,0,6,4">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="语音" FontSize="12" Foreground="{StaticResource BrandInkBrush}" />
+                                    <TextBlock Text="{Binding VoiceChipText}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Foreground="{StaticResource BrandAccentBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="status-chip"
+                                    Classes.speaking="{Binding IsDucking}"
+                                    Margin="0,0,0,4">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="媒体" FontSize="12" Foreground="{StaticResource BrandInkBrush}" />
+                                    <TextBlock Text="{Binding MediaChipText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </WrapPanel>
+
+                        <!-- 折叠诊断详情（默认隐藏） -->
+                        <Border IsVisible="{Binding IsDiagnosticsExpanded}"
+                                BorderBrush="#C4DDD0"
+                                BorderThickness="0,1,0,0"
+                                Padding="0,8,0,0">
+                            <StackPanel Spacing="3">
+                                <TextBlock FontSize="12" Foreground="{StaticResource BrandMutedBrush}" TextWrapping="Wrap">
+                                    <Run Text="麦克风：" /><Run Text="{Binding MicState}" />
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="{StaticResource BrandMutedBrush}" TextWrapping="Wrap">
+                                    <Run Text="助手：" /><Run Text="{Binding AssistantState}" />
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="{StaticResource BrandMutedBrush}" TextWrapping="Wrap">
+                                    <Run Text="通话：" /><Run Text="{Binding CallState}" />
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="{StaticResource BrandMutedBrush}" TextWrapping="Wrap">
+                                    <Run Text="媒体：" /><Run Text="{Binding MusicTarget}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding MusicVolume}"
+                                           FontSize="12"
+                                           Foreground="{StaticResource BrandMutedBrush}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding MusicVolume, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. 降音与检测：默认预设优先 + 折叠高级微调 -->
+                <Border Classes="avd-card">
+                    <StackPanel Spacing="11">
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Grid.Column="0"
+                                       Text="降音与检测"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource BrandInkBrush}"
+                                       VerticalAlignment="Center" />
+                            <atom:Tag Grid.Column="1"
+                                      Text="{Binding PresetBadgeText}"
+                                      TagColor="green"
+                                      VerticalAlignment="Center" />
+                            <Button Grid.Column="3"
+                                    Classes="inline-link"
+                                    Content="恢复默认"
+                                    Command="{Binding ResetToDefaultCommand}"
+                                    IsVisible="{Binding CanResetToDefault}"
+                                    FontSize="12"
+                                    FontWeight="Medium"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+
+                        <!-- 三档场景预设 -->
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <Button Grid.Column="0"
+                                    Classes="preset-card"
+                                    Classes.active="{Binding IsRecommendedPreset}"
+                                    Command="{Binding SelectRecommendedCommand}">
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="推荐默认" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource BrandInkBrush}" />
+                                        <TextBlock Grid.Column="1" Text="25%" FontSize="12" Foreground="{StaticResource BrandAccentBrush}" FontWeight="Medium" />
+                                    </Grid>
+                                    <TextBlock Text="自然均衡" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="1"
+                                    Classes="preset-card"
+                                    Classes.active="{Binding IsGentlePreset}"
+                                    Command="{Binding SelectGentleCommand}">
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="柔和保留" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource BrandInkBrush}" />
+                                        <TextBlock Grid.Column="1" Text="45%" FontSize="12" Foreground="{StaticResource BrandAccentBrush}" FontWeight="Medium" />
+                                    </Grid>
+                                    <TextBlock Text="轻音乐氛围" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="2"
+                                    Classes="preset-card"
+                                    Classes.active="{Binding IsFocusPreset}"
+                                    Command="{Binding SelectFocusCommand}">
+                                <StackPanel Spacing="2">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0" Text="深度专注" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource BrandInkBrush}" />
+                                        <TextBlock Grid.Column="1" Text="10%" FontSize="12" Foreground="{StaticResource BrandAccentBrush}" FontWeight="Medium" />
+                                    </Grid>
+                                    <TextBlock Text="清晰通话" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <!-- 折叠入口：高级微调（5 个 AtomUI 滑块） -->
+                        <Border BorderBrush="{StaticResource BrandDividerBrush}" BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <Button Classes="drawer-toggle" Command="{Binding ToggleTuningCommand}">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding TuningSummary}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource BrandMutedBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding TuningArrowText}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource BrandMutedBrush}"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+
+                                <Grid IsVisible="{Binding IsTuningExpanded}"
+                                      Margin="0,8,0,0"
+                                      ColumnDefinitions="90,*,64"
+                                      RowDefinitions="32,32,32,32,32"
+                                      ColumnSpacing="8">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="音乐保留比例" FontSize="12" Foreground="{StaticResource BrandInkBrush}" VerticalAlignment="Center" />
+                                    <atom:Slider Grid.Row="0" Grid.Column="1" Minimum="5" Maximum="80" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                 Value="{Binding RemainingPercent, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding RemainingPercentText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="麦克风门限" FontSize="12" Foreground="{StaticResource BrandInkBrush}" VerticalAlignment="Center" />
+                                    <atom:Slider Grid.Row="1" Grid.Column="1" Minimum="-65" Maximum="-18" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                 Value="{Binding MicFloorDb, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding MicFloorDbText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="对端门限" FontSize="12" Foreground="{StaticResource BrandInkBrush}" VerticalAlignment="Center" />
+                                    <atom:Slider Grid.Row="2" Grid.Column="1" Minimum="-70" Maximum="-18" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                 Value="{Binding AssistantFloorDb, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding AssistantFloorDbText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="停顿保持" FontSize="12" Foreground="{StaticResource BrandInkBrush}" VerticalAlignment="Center" />
+                                    <atom:Slider Grid.Row="3" Grid.Column="1" Minimum="150" Maximum="1600" TickFrequency="50" IsSnapToTickEnabled="True"
+                                                 Value="{Binding HoldMilliseconds, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding HoldMillisecondsText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="恢复渐变" FontSize="12" Foreground="{StaticResource BrandInkBrush}" VerticalAlignment="Center" />
+                                    <atom:Slider Grid.Row="4" Grid.Column="1" Minimum="200" Maximum="1800" TickFrequency="50" IsSnapToTickEnabled="True"
+                                                 Value="{Binding RestoreMilliseconds, Mode=TwoWay}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding RestoreMillisecondsText}" FontSize="12" Foreground="{StaticResource BrandMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. 音频来源：自动识别为主，手动指定折叠 -->
+                <Border Classes="avd-card">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="音频来源"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource BrandInkBrush}"
+                                       VerticalAlignment="Center" />
+                            <atom:Button Grid.Column="1"
+                                         Content="{Binding RefreshButtonLabel}"
+                                         Command="{Binding RefreshCommand}"
+                                         SizeType="Small" />
+                        </Grid>
+
+                        <StackPanel Spacing="3">
+                            <atom:CheckBox Content="自动识别智能体、会议和语音通话"
+                                           IsChecked="{Binding AutoDetect, Mode=TwoWay}" />
+                            <TextBlock Text="{Binding AutoDetectHint}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource BrandMutedBrush}"
+                                       Margin="24,0,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- 折叠入口：手动指定设备与软件 -->
+                        <Border BorderBrush="{StaticResource BrandDividerBrush}" BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <Button Classes="drawer-toggle" Command="{Binding ToggleManualSourcesCommand}">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding ManualSourcesSummary}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource BrandMutedBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding ManualSourcesArrowText}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource BrandMutedBrush}"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+
+                                <StackPanel IsVisible="{Binding IsManualSourcesExpanded}" Spacing="10" Margin="0,10,0,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="麦克风" FontSize="12" Foreground="{StaticResource BrandInkBrush}" />
+                                        <atom:ComboBox ItemsSource="{Binding MicChoices}"
+                                                       SelectedItem="{Binding SelectedMic, Mode=TwoWay}"
+                                                       HorizontalAlignment="Stretch">
+                                            <atom:ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AudioOption">
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </atom:ComboBox.ItemTemplate>
+                                        </atom:ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="手动补充语音来源" FontSize="12" Foreground="{StaticResource BrandInkBrush}" />
+                                        <atom:ComboBox ItemsSource="{Binding AssistantChoices}"
+                                                       SelectedItem="{Binding SelectedAssistant, Mode=TwoWay}"
+                                                       HorizontalAlignment="Stretch">
+                                            <atom:ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AudioOption">
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </atom:ComboBox.ItemTemplate>
+                                        </atom:ComboBox>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="背景音乐和视频" FontSize="12" Foreground="{StaticResource BrandInkBrush}" />
+                                        <atom:ComboBox ItemsSource="{Binding MusicChoices}"
+                                                       SelectedItem="{Binding SelectedMusic, Mode=TwoWay}"
+                                                       HorizontalAlignment="Stretch">
+                                            <atom:ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:AudioOption">
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </atom:ComboBox.ItemTemplate>
+                                        </atom:ComboBox>
+                                    </StackPanel>
+
+                                    <Border Background="{StaticResource BrandHintBgBrush}"
+                                            BorderBrush="#DFEAE3"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="10,7">
+                                        <TextBlock Text="{Binding PlatformHint}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource BrandMutedBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. 开机自启：独立紧凑开关卡片，避免拥挤在底部状态栏 -->
+                <Border Classes="avd-card"
+                        Padding="16,12"
+                        IsVisible="{Binding CanSetLoginStartup}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="开机自动启动"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource BrandInkBrush}" />
+                            <TextBlock Text="登录后自动运行并驻留系统托盘"
+                                       FontSize="12"
+                                       Foreground="{StaticResource BrandMutedBrush}" />
+                        </StackPanel>
+                        <atom:ToggleSwitch Grid.Column="1"
+                                           SizeType="Small"
+                                           IsChecked="{Binding StartOnLogin, Mode=TwoWay}"
+                                           VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</atom:Window>

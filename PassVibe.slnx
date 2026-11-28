@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/PassVibe/PassVibe.csproj" />
+  <Project Path="tests/PassVibe.Tests/PassVibe.Tests.csproj" />
+</Solution>
