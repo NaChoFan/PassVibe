@@ -43,7 +43,7 @@ Interruptions happen anyway—a sudden call, a quick meeting, or a voice chat wi
 
 Choose a ducking preset in the settings window or expand the tuning controls to adjust how long the music stays quiet and how quickly it returns.
 
-![PassVibe on Windows showing three ducking presets, audio sources, and the login startup toggle](assets/screenshots/settings.png)
+![PassVibe on Windows showing three ducking presets, audio sources, and the login startup toggle](assets/screenshots/settings-content.png)
 
 After hiding the window, right-click the tray icon to pause ducking, reopen settings, or quit.
 
