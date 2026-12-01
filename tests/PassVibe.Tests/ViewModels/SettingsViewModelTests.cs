@@ -69,6 +69,31 @@ public sealed class SettingsViewModelTests
         Assert.AreEqual("已启用", vm.SwitchStateLabel);
     }
 
+    /// <summary>验证快照会通知主状态和诊断属性，其他应用正在等待时仍显示已识别的腾讯会议。</summary>
+    [TestMethod]
+    public void SnapshotRefreshNotifiesBindingsAndShowsAllDiscoveredApps()
+    {
+        var engine = new FakeDuckingEngine();
+        var vm = new SettingsViewModel(engine, null);
+        var changes = new List<string?>();
+        vm.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        engine.Snapshot = engine.Snapshot with
+        {
+            Status = "音乐已压低 · 保留约 25%",
+            MicStatus = "USB 麦克风",
+            CallStatus = "腾讯会议 · 本地语音",
+            CallSpeech = true,
+            Discovery = "企业微信（等待通话证据）、腾讯会议（有麦克风会话）"
+        };
+
+        vm.UpdateSnapshot();
+
+        CollectionAssert.IsSubsetOf(new[] { nameof(vm.Status), nameof(vm.MicState), nameof(vm.CallState),
+            nameof(vm.CallSpeaking), nameof(vm.IsDucking), nameof(vm.AutoDetectHint) }, changes);
+        Assert.IsTrue(vm.IsDucking);
+        StringAssert.Contains(vm.AutoDetectHint, "腾讯会议（有麦克风会话）");
+    }
+
     /// <summary>验证用户在界面主动切换到蓝牙等风险麦克风时立即授权本次会话生效。</summary>
     [TestMethod]
     public void ExplicitMicrophoneSelectionEnablesSessionExplicitCaptureImmediately()

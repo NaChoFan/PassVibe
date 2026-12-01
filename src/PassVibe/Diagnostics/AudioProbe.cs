@@ -44,9 +44,8 @@ internal static class AudioProbe
                     var tree = ProcessTree.Read();
                     var microphones = catalog.ReadMicrophones();
                     var recordings = catalog.ReadRecordingSessions();
-                    var protectedSessions = AutomaticSourcePlan.Resolve(tree, sessions,
-                        recordings.Select(x => x.ProcessId).ToHashSet()).Protected;
-                    var known = sessions.Where(x => !protectedSessions.Contains(x.Instance)
+                    var plan = AutomaticSourcePlan.Resolve(tree, sessions, recordings.Select(x => x.ProcessId).ToHashSet());
+                    var known = sessions.Where(x => !plan.Protected.Contains(x.Instance)
                         && AutomaticMusicTarget.IsKnownPlayer(tree.Executable(x.ProcessId))).ToArray();
                     var autoInput = MicrophoneRouting.Choose(microphones, recordings.Where(x => tree.FindOwner(x.ProcessId) is not null)
                         .Select(x => x.EndpointId), catalog.ConsoleInput, catalog.CommunicationsInput, catalog.MultimediaInput);
@@ -61,7 +60,16 @@ internal static class AudioProbe
                         EligiblePlayers = known.Select(x => new { x.Name, x.Device }).ToArray(),
                         ActiveAutomaticPlayer = selected is null ? null : new { selected.Name, selected.Device },
                         Sessions = sessions.Select(x => new { x.Name, x.Device, x.ProcessId, x.HasSingleOwner,
-                            VoiceRole = tree.FindOwner(x.ProcessId)?.App.Name, x.Volume, x.Peak }).ToArray(),
+                            VoiceRole = tree.FindOwner(x.ProcessId)?.App.Name, x.IsRenderActive, x.Volume, x.Peak }).ToArray(),
+                        AutomaticVoiceDiscovery = plan.Description,
+                        AutomaticVoiceSources = plan.Sources.Select(x => new { x.Name, x.Session.Device, x.Session.ProcessId, x.Owner,
+                            x.HasRecording }).ToArray(),
+                        ActiveRecordingSessions = recordings.Select(x =>
+                        {
+                            var owner = tree.FindOwner(x.ProcessId);
+                            return new { x.ProcessId, Executable = tree.Executable(x.ProcessId), VoiceRole = owner?.App.Name,
+                                Owner = owner?.Root, Device = microphones.FirstOrDefault(mic => mic.Key == x.EndpointId)?.Label };
+                        }).ToArray(),
                         ActiveCaptureProcessCount = recordings.Select(x => x.ProcessId).Distinct().Count(),
                         ProcessTree = tree.Available,
                         catalog.PlaybackWarning

@@ -42,7 +42,8 @@ internal sealed record AutomaticSourcePlan(
             discovered[owner.App] = paired || discovered.GetValueOrDefault(owner.App);
             if (paired || !owner.App.IsCallClient)
             {
-                sources.Add(new ResolvedAudioSource(session, owner.App.Name, owner.App.IsCallClient, owner.Root, paired));
+                sources.Add(new ResolvedAudioSource(session, owner.App.Name, owner.App.IsCallClient, owner.Root, paired,
+                    ConfirmsCallWithActiveDuplex: owner.App.ConfirmsCallWithActiveDuplex));
             }
         }
 

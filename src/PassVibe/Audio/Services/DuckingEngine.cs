@@ -17,6 +17,7 @@ internal sealed class DuckingEngine : IDuckingEngine
     private readonly SessionVolumes volumes = new();
     private readonly AutomaticMusicTarget automaticMusic = new();
     private readonly ConversationGate conversations = new();
+    private readonly CallInputMeter callInputMeter = new();
     private readonly RenderTransitions renderTransitions = new();
     private readonly Dictionary<uint, SpeechCapture> assistantCaptures = [];
     private readonly Dictionary<string, PeakGate> peakGates = new(StringComparer.Ordinal);
@@ -129,6 +130,11 @@ internal sealed class DuckingEngine : IDuckingEngine
                 {
                     try
                     {
+                        if (requested)
+                        {
+                            catalog.InvalidateDeviceMetadata();
+                        }
+
                         var updateInputs = requested || now >= inputRefreshAt;
                         if (updateInputs)
                         {
@@ -239,7 +245,8 @@ internal sealed class DuckingEngine : IDuckingEngine
             var root = owner?.Root ?? session.ProcessId;
             var paired = recording.Any(input => tree.Includes(root, input.ProcessId));
             selected[session.Instance] = new ResolvedAudioSource(session, (owner?.App.Name ?? session.Name) + "（手动）",
-                owner?.App.IsCallClient == true, root, paired, owner is not null);
+                owner?.App.IsCallClient == true, root, paired, owner is not null,
+                ConfirmsCallWithActiveDuplex: owner?.App.ConfirmsCallWithActiveDuplex == true);
         }
 
         monitored = selected.Values.Select(source => source with
@@ -300,8 +307,7 @@ internal sealed class DuckingEngine : IDuckingEngine
 
         var musicTarget = UpdateMusicTarget(config, now);
         var (assistantSpeech, assistantStatus, callSpeech, callStatus) = UpdateSources(config, now);
-        var micStatus = UpdateMicrophone(config, current.AllowExplicitInput, now);
-        var micSpeech = micCapture?.Speaking == true;
+        var (micSpeech, micStatus) = UpdateMicrophone(config, current.AllowExplicitInput, now);
         envelope.Tick(now, micSpeech || assistantSpeech || callSpeech, config.RemainingPercent / 100.0,
             config.HoldMilliseconds, config.RestoreMilliseconds);
 
@@ -371,12 +377,12 @@ internal sealed class DuckingEngine : IDuckingEngine
         return volumeLabel;
     }
 
-    /// <summary>开启或重试所选麦克风，设备离开时关闭旧捕获。</summary>
+    /// <summary>优先观察通话正在使用的麦克风端点，只有独立输入才打开本地语音采集流。</summary>
     /// <param name="config">当前的麦克风选择和输入门限。</param>
     /// <param name="allowExplicitInput">是否在本次运行中主动启用了固定风险输入。</param>
     /// <param name="now">用于设备故障重试的单调时间。</param>
-    /// <returns>解释当前麦克风状态的界面文本。</returns>
-    private string UpdateMicrophone(DuckingSettings config, bool allowExplicitInput, long now)
+    /// <returns>本地语音活动及解释当前麦克风检测方式的界面状态。</returns>
+    private (bool Speech, string Status) UpdateMicrophone(DuckingSettings config, bool allowExplicitInput, long now)
     {
         var device = microphones.FirstOrDefault(x => x.Key == config.Microphone?.Key);
         var endpoint = MicrophoneRouting.ResolveCaptureEndpoint(device, allowExplicitInput);
@@ -384,12 +390,22 @@ internal sealed class DuckingEngine : IDuckingEngine
         if (endpoint is null || confirmedOwners.Length == 0)
         {
             StopMicrophone();
-            return config.Microphone is null ? "已关闭" : endpoint is null
+            return (false, config.Microphone is null ? "已关闭" : endpoint is null
                 ? device?.Key == "default" ? "无可确认的非蓝牙输入 · 仅检测对端语音"
                     : device is null ? "等待所选麦克风 · 仅检测对端语音" : "待手动启用所选麦克风 · 仅检测对端语音"
-                : "等待实时通话确认 · 麦克风未打开";
+                : "等待实时通话确认 · 麦克风未打开");
         }
 
+        // 通话已经占用该输入时只读系统峰值，避免另开采集流干扰应用正在使用的音频设备。
+        if (recording.Any(input => input.EndpointId == endpoint
+            && confirmedOwners.Any(owner => tree!.Includes(owner, input.ProcessId))))
+        {
+            CloseMicrophoneCapture();
+            var (speech, error) = callInputMeter.Read(endpoint, config.MicFloorDb, now);
+            return (speech, error ?? device!.Label + " · 通话麦克风电平");
+        }
+
+        callInputMeter.Reset();
         if (micCapture is null || micDeviceId != endpoint || (micCapture.State == CaptureState.Failed && now >= retryMicAt))
         {
             micCapture?.Dispose();
@@ -398,12 +414,13 @@ internal sealed class DuckingEngine : IDuckingEngine
             retryMicAt = now + 8000;
         }
 
-        return micCapture.State switch
+        var status = micCapture.State switch
         {
             CaptureState.Ready => device!.Label,
             CaptureState.Failed => micCapture.Error + " · 将重试",
             _ => "正在打开麦克风"
         };
+        return (micCapture.Speaking, status);
     }
 
     /// <summary>分别评估对端活动和己方开麦证据，进程回录只在已出现真实播放后才启动。</summary>
@@ -521,7 +538,8 @@ internal sealed class DuckingEngine : IDuckingEngine
             observation.Audible && root == 0 ? source.HasRecording ? "会话峰值" : "会话无法隔离" :
             "等待播放";
         var evidence = new ConversationEvidence(source.Owner, source.HasRecording, observation.ActiveRender, voice,
-            source.IsCommunicationsStream, source.KnownApplication ? renderTransitions.StartedAt(source.Session.Instance) : null);
+            source.IsCommunicationsStream, source.KnownApplication ? renderTransitions.StartedAt(source.Session.Instance) : null,
+            source.ConfirmsCallWithActiveDuplex);
         return new PeerAudioResult(source, voice || levelFallback, mode, evidence);
     }
 
@@ -543,8 +561,15 @@ internal sealed class DuckingEngine : IDuckingEngine
         return (speaking.Length > 0, names + " · " + string.Join(" / ", role.Select(x => x.Mode).Distinct()));
     }
 
-    /// <summary>立即取消本工具的己方麦克风流，清空旧设备和重试状态。</summary>
+    /// <summary>停止己方的通话电平观察及本地采集，清除上一设备的活动状态。</summary>
     private void StopMicrophone()
+    {
+        callInputMeter.Reset();
+        CloseMicrophoneCapture();
+    }
+
+    /// <summary>立即取消本工具的己方麦克风流，清空旧设备和重试状态。</summary>
+    private void CloseMicrophoneCapture()
     {
         micCapture?.Dispose();
         micCapture = null;

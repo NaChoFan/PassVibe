@@ -8,7 +8,7 @@ internal sealed class ConversationGate
     private const int DuplexStartWindowMilliseconds = 700;
     private const int InactiveRenderGraceMilliseconds = 10000;
 
-    /// <summary>用应用自身的录音和对端证据确认通话，满足启动等待后才允许打开工具的麦克风。</summary>
+    /// <summary>用同一应用实例的活动录音和可靠播放证据确认通话，满足启动等待后才允许打开工具的麦克风。</summary>
     /// <param name="now">单调时钟毫秒数。</param>
     /// <param name="evidence">来自其它进程的会话证据，禁止包含本工具的录音。</param>
     /// <returns>已确认并且仍处于通话中的应用实例。</returns>
@@ -34,7 +34,9 @@ internal sealed class ConversationGate
             var pairedStartup = signal.HasActiveRender && signal.TrustedRenderStart is long renderStarted
                 && Math.Abs(renderStarted - captureStarted) <= DuplexStartWindowMilliseconds
                 && now - Math.Max(renderStarted, captureStarted) <= DuplexStartWindowMilliseconds;
-            if (signal.PeerSpeech || (signal.HasActiveRender && signal.IsCommunicationsStream) || pairedStartup)
+            // 企业微信和腾讯会议可能提前启动播放流。同一实例的活动录音和播放足以确认通话，允许己方先说。
+            var activeDuplex = signal.HasActiveRender && signal.ConfirmsCallWithActiveDuplex;
+            if (signal.PeerSpeech || (signal.HasActiveRender && signal.IsCommunicationsStream) || pairedStartup || activeDuplex)
             {
                 confirmedAt[signal.Owner] = now;
             }

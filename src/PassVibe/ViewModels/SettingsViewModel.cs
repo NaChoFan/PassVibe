@@ -350,10 +350,7 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
             if (!enabled) return "已暂停";
             if (assistantSpeaking) return ExtractPrimaryName(assistantState, "助手") + " · 说话中";
             if (callSpeaking) return ExtractPrimaryName(callState, "通话") + " · 通话中";
-            if (!string.IsNullOrWhiteSpace(discovery)
-                && !discovery.Contains("等待")
-                && !discovery.Contains("已关闭")
-                && !discovery.Contains("启用后"))
+            if (HasDiscoveredSources)
             {
                 return discovery.Length <= 20 ? discovery : discovery[..20] + "…";
             }
@@ -389,15 +386,20 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
                 return "已关闭自动识别，可在下方手动补充语音来源";
             }
 
-            var hasDiscovery = !string.IsNullOrWhiteSpace(discovery)
-                && !discovery.Contains("等待")
-                && !discovery.Contains("启用后")
-                && !discovery.Contains("已关闭");
-            return hasDiscovery
+            return HasDiscoveredSources
                 ? $"当前已发现：{discovery} · 自动避开蓝牙通话降质"
                 : "等待识别常见桌面应用 · 自动避开蓝牙通话降质";
         }
     }
+
+    /// <summary>识别可显示的来源列表，保留列表中各应用各自的等待通话提示。</summary>
+    private bool HasDiscoveredSources => autoDetect && !string.IsNullOrWhiteSpace(discovery)
+        && !discovery.StartsWith("等待", StringComparison.Ordinal)
+        && !discovery.StartsWith("启用后", StringComparison.Ordinal)
+        && !discovery.StartsWith("自动识别已关闭", StringComparison.Ordinal)
+        && !discovery.StartsWith("尚未发现", StringComparison.Ordinal)
+        && !discovery.StartsWith("Windows 音频", StringComparison.Ordinal)
+        && !discovery.StartsWith("暂时无法读取 Windows", StringComparison.Ordinal);
 
     /// <summary>手动指定设备折叠条上的单行摘要。</summary>
     public string ManualSourcesSummary
@@ -503,16 +505,17 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
     public void UpdateSnapshot()
     {
         var current = engine.Snapshot;
-        var statusChanged = Set(ref status, current.Status);
-        var micStateChanged = Set(ref micState, current.MicStatus);
-        var assistantStateChanged = Set(ref assistantState, current.AssistantStatus);
-        var callStateChanged = Set(ref callState, current.CallStatus);
-        var discoveryChanged = Set(ref discovery, current.Discovery);
-        var musicTargetChanged = Set(ref musicTarget, current.MusicTarget);
-        Set(ref musicVolume, current.MusicVolume);
-        var micSpeakingChanged = Set(ref micSpeaking, current.MicSpeech);
-        var assistantSpeakingChanged = Set(ref assistantSpeaking, current.AssistantSpeech);
-        var callSpeakingChanged = Set(ref callSpeaking, current.CallSpeech);
+        // 快照同时驱动直接绑定和派生状态，发出实际属性名才能刷新界面。
+        var statusChanged = Set(ref status, current.Status, nameof(Status));
+        var micStateChanged = Set(ref micState, current.MicStatus, nameof(MicState));
+        var assistantStateChanged = Set(ref assistantState, current.AssistantStatus, nameof(AssistantState));
+        var callStateChanged = Set(ref callState, current.CallStatus, nameof(CallState));
+        var discoveryChanged = Set(ref discovery, current.Discovery, nameof(Discovery));
+        var musicTargetChanged = Set(ref musicTarget, current.MusicTarget, nameof(MusicTarget));
+        MusicVolume = current.MusicVolume;
+        var micSpeakingChanged = Set(ref micSpeaking, current.MicSpeech, nameof(MicSpeaking));
+        var assistantSpeakingChanged = Set(ref assistantSpeaking, current.AssistantSpeech, nameof(AssistantSpeaking));
+        var callSpeakingChanged = Set(ref callSpeaking, current.CallSpeech, nameof(CallSpeaking));
 
         if (statusChanged)
         {
