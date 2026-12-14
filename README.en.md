@@ -64,7 +64,7 @@ After hiding the window, right-click the tray icon to pause ducking, reopen sett
 
 ## Updates
 
-Click the version in Settings to check for a stable GitHub release. By default, PassVibe checks about eight seconds after startup and every 24 hours while running. Disable automatic checks at the bottom of Settings. Downloads require your confirmation.
+Use the manual check button at the bottom of Settings or click the version at the top. Results appear above the status bar. By default, PassVibe checks for a stable GitHub release about eight seconds after startup and every 24 hours while running. Manual checks still work with automatic checks turned off. Downloads require your confirmation.
 
 On Windows x64, keep the self-contained release in its own `PassVibe` folder. The download and restart button verifies the size, GitHub SHA-256 digest and assembly version before restoring media volume and exiting. The previous folder remains beside the new one as `PassVibe.backup-<timestamp>`. The helper attempts to roll back if the new process exits within five seconds. You can remove the backup after verifying the update.
 

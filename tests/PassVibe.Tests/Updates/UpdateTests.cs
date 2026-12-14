@@ -131,6 +131,34 @@ public sealed class UpdateTests
         Assert.AreEqual(3, handler.Requests.Count);
     }
 
+    /// <summary>关闭自动检查后执行按钮命令，仍应查询一次正式版并显示可收起的结果。</summary>
+    /// <returns>等待手动查询结束，避免依赖模拟网络响应是否同步完成。</returns>
+    [TestMethod]
+    public async Task ManualCommandWorksWithAutomaticChecksDisabled()
+    {
+        var handler = new ReleaseHandler { Body = Metadata($"v{GitHubUpdates.Current}") };
+        using var http = new HttpClient(handler);
+        var settings = new SettingsViewModel(new FakeDuckingEngine(), null)
+        {
+            Updates = new UpdateViewModel(new GitHubUpdates(http)),
+            AutoCheckUpdates = false
+        };
+        var updates = settings.Updates;
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        updates.PropertyChanged += (_, _) =>
+        {
+            if (updates.Idle && updates.HasMessage) completed.TrySetResult();
+        };
+        updates.CheckCommand.Execute(null);
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.AreEqual(1, handler.Requests.Count);
+        Assert.AreEqual("当前已是最新正式版。", updates.Message);
+        Assert.IsFalse(settings.AutoCheckUpdates);
+        updates.DismissCommand.Execute(null);
+        Assert.IsFalse(updates.HasMessage);
+    }
+
     /// <summary>旧设置默认检查，开关不重启检测引擎，调整音频参数后仍保留用户选择。</summary>
     [TestMethod]
     public void CheckPreferenceSurvivesAudioChanges()
