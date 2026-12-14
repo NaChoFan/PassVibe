@@ -24,11 +24,18 @@ internal sealed class SessionVolumes
     /// <returns>本轮是否发生 Windows 滑块读写错误。</returns>
     public bool Update(PlaybackSession[] all, PlaybackSession[] music, double gain, HashSet<string>? protectedSessions = null)
     {
+        if (leases.Count == 0 && (gain >= 1 || music.Length == 0))
+        {
+            return false;
+        }
+
         var failed = false;
-        var targets = music.Select(x => x.Instance).ToHashSet(StringComparer.Ordinal);
+        var singleTarget = music.Length == 1 ? music[0].Instance : null;
+        var targets = music.Length > 1 ? music.Select(x => x.Instance).ToHashSet(StringComparer.Ordinal) : null;
         foreach (var session in all)
         {
-            var selected = gain < 1 && session.HasSingleOwner && targets.Contains(session.Instance)
+            var selected = gain < 1 && session.HasSingleOwner
+                && (singleTarget == session.Instance || targets?.Contains(session.Instance) == true)
                 && protectedSessions?.Contains(session.Instance) != true;
             if (!leases.TryGetValue(session.Instance, out var lease))
             {

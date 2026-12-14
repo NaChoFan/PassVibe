@@ -62,6 +62,14 @@ After hiding the window, right-click the tray icon to pause ducking, reopen sett
 
 ---
 
+## Updates
+
+Click the version in Settings to check for a stable GitHub release. By default, PassVibe checks about eight seconds after startup and every 24 hours while running. Disable automatic checks at the bottom of Settings. Downloads require your confirmation.
+
+On Windows x64, keep the self-contained release in its own `PassVibe` folder. The download and restart button verifies the size, GitHub SHA-256 digest and assembly version before restoring media volume and exiting. The previous folder remains beside the new one as `PassVibe.backup-<timestamp>`. The helper attempts to roll back if the new process exits within five seconds. You can remove the backup after verifying the update.
+
+Use the GitHub release page for macOS, nonstandard installations, missing digests, or the first upgrade from v1.0.1.
+
 ## 🛠️ Build & Test from Source
 
 Requires [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
@@ -91,7 +99,7 @@ PassVibe --probe .\audio-probe.json
 
 ## 🔒 Privacy
 
-All audio processing runs locally in RAM. PassVibe only stores a lightweight `settings.json` with your device identifiers and ducking parameters.
+All audio processing runs locally in RAM. The local `settings.json` contains device identifiers, ducking parameters and the automatic update check preference. Update requests contain no audio or settings.
 
 ## Project License
 

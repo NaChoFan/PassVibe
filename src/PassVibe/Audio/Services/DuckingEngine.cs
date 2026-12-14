@@ -83,6 +83,7 @@ internal sealed class DuckingEngine : IDuckingEngine
             EngineRequest? previous = null;
             var refreshAt = 0L;
             var inputRefreshAt = 0L;
+            var reportAt = 0L;
             do
             {
                 var now = time.ElapsedMilliseconds;
@@ -155,7 +156,13 @@ internal sealed class DuckingEngine : IDuckingEngine
                     refreshAt = time.ElapsedMilliseconds + (current.Enabled ? 200 : 1250);
                 }
 
-                Advance(current, time.ElapsedMilliseconds);
+                now = time.ElapsedMilliseconds;
+                var report = changed || requested || now >= reportAt;
+                Advance(current, now, report);
+                if (report)
+                {
+                    reportAt = now + 100;
+                }
             }
             while (await timer.WaitForNextTickAsync(stop.Token).ConfigureAwait(false));
         }
@@ -287,7 +294,8 @@ internal sealed class DuckingEngine : IDuckingEngine
     /// <summary>推进一次检测和降音，根据设备可用性安全恢复，并发布用户看得见的状态。</summary>
     /// <param name="current">本轮启用标志和设置。</param>
     /// <param name="now">后台单调计时的毫秒数。</param>
-    private void Advance(EngineRequest current, long now)
+    /// <param name="report">本轮是否生成界面快照。实际检测和控音保持原节拍。</param>
+    private void Advance(EngineRequest current, long now, bool report)
     {
         var config = current.Settings;
         if (!current.Enabled || config.Validate() is not null || overlap)
@@ -295,6 +303,11 @@ internal sealed class DuckingEngine : IDuckingEngine
             StopCapture();
             envelope.Reset(now);
             var failed = volumes.Update(sessions, [], 1);
+            if (!report)
+            {
+                return;
+            }
+
             var status = overlap ? "音乐选择包含语音或共用会话 · 已暂停降音" : "已暂停";
             if (failed || volumes.HasPending)
             {
@@ -305,13 +318,18 @@ internal sealed class DuckingEngine : IDuckingEngine
             return;
         }
 
-        var musicTarget = UpdateMusicTarget(config, now);
-        var (assistantSpeech, assistantStatus, callSpeech, callStatus) = UpdateSources(config, now);
+        var musicTarget = UpdateMusicTarget(config, now, report);
+        var (assistantSpeech, assistantStatus, callSpeech, callStatus) = UpdateSources(config, now, report);
         var (micSpeech, micStatus) = UpdateMicrophone(config, current.AllowExplicitInput, now);
         envelope.Tick(now, micSpeech || assistantSpeech || callSpeech, config.RemainingPercent / 100.0,
             config.HoldMilliseconds, config.RestoreMilliseconds);
 
         var writeFailed = volumes.Update(sessions, music, envelope.Gain, protectedSessions);
+        if (!report)
+        {
+            return;
+        }
+
         var amount = DescribeMusicVolume(config.RemainingPercent, now);
         var attenuating = volumes.IsAttenuating(music);
         var ratio = envelope.Gain.ToString("P0");
@@ -330,8 +348,9 @@ internal sealed class DuckingEngine : IDuckingEngine
     /// <summary>应用手动音乐范围，或依据实际播放峰值锁定唯一可确认的独立播放器。</summary>
     /// <param name="config">当前设置。未设置手动范围时使用自动选择。</param>
     /// <param name="now">供稳定选择和播放间隙判断的单调时钟。</param>
-    /// <returns>说明当前受控设备或等待原因的界面状态。</returns>
-    private string UpdateMusicTarget(DuckingSettings config, long now)
+    /// <param name="report">是否需要格式化目标说明。</param>
+    /// <returns>供界面展示的受控设备或等待原因，仅在生成快照时返回。</returns>
+    private string UpdateMusicTarget(DuckingSettings config, long now, bool report)
     {
         var isManual = config.Music is not null;
         var candidates = isManual ? manualCandidates : autoCandidates;
@@ -348,6 +367,11 @@ internal sealed class DuckingEngine : IDuckingEngine
         }).ToArray();
         var target = automaticMusic.Select(now, signals, envelope.Gain < 1);
         music = target is null ? [] : [target];
+        if (!report)
+        {
+            return "";
+        }
+
         return target is not null ? $"{(isManual ? "手动" : "自动")} · {target.Name} · {target.Device}" :
             automaticMusic.IsAmbiguous ? "同时检测到多个播放器，可手动指定一个目标" :
             isManual ? "等待所选音乐会话实际出声" : "等待可确认的独立播放器";
@@ -426,8 +450,9 @@ internal sealed class DuckingEngine : IDuckingEngine
     /// <summary>分别评估对端活动和己方开麦证据，进程回录只在已出现真实播放后才启动。</summary>
     /// <param name="config">助手的输入门限。</param>
     /// <param name="now">单调时钟毫秒数。</param>
-    /// <returns>助手和通话两组的语音状态与检测方式。</returns>
-    private (bool AssistantSpeech, string AssistantStatus, bool CallSpeech, string CallStatus) UpdateSources(DuckingSettings config, long now)
+    /// <param name="report">是否为界面快照聚合并格式化检测方式。</param>
+    /// <returns>助手和通话两组的实时语音状态，以及限频生成的检测方式。</returns>
+    private (bool AssistantSpeech, string AssistantStatus, bool CallSpeech, string CallStatus) UpdateSources(DuckingSettings config, long now, bool report)
     {
         var level = Math.Pow(10, config.AssistantFloorDb / 20.0);
         var observed = monitored.Select(source => ObservePeer(source, level)).ToArray();
@@ -453,6 +478,12 @@ internal sealed class DuckingEngine : IDuckingEngine
         UpdatePeerCaptures(observed, config.AssistantFloorDb, now);
         var results = observed.Select(x => ReadPeer(x, now)).ToArray();
         confirmedOwners = conversations.Update(now, results.Select(x => x.Evidence).ToArray());
+        if (!report)
+        {
+            return (Array.Exists(results, x => x.Speech && !x.Source.IsCall), "",
+                Array.Exists(results, x => x.Speech && x.Source.IsCall), "");
+        }
+
         var (assistantSpeech, assistantStatus) = ReportRole(false, results);
         var (callSpeech, callStatus) = ReportRole(true, results);
         return (assistantSpeech, assistantStatus, callSpeech, callStatus);

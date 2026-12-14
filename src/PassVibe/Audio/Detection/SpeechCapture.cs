@@ -118,9 +118,9 @@ internal sealed class SpeechCapture : IDisposable
                 while (!token.IsCancellationRequested && capture.GetNextPacketSize() > 0)
                 {
                     var data = capture.GetBuffer(out var frames, out var packetFlags);
+                    var count = frames * format.Channels;
                     try
                     {
-                        var count = frames * format.Channels;
                         if (buffer.Length < count)
                         {
                             buffer = new short[count];
@@ -134,14 +134,15 @@ internal sealed class SpeechCapture : IDisposable
                         {
                             decoder.Read(data, buffer, count);
                         }
-
-                        pcm.Feed(buffer, count, detect);
-                        Interlocked.Increment(ref packetsRead);
                     }
                     finally
                     {
                         capture.ReleaseBuffer(frames);
                     }
+
+                    // 样本已复制到本地缓冲区，无需在本地模型推理时继续占用 WASAPI 数据包。
+                    pcm.Feed(buffer, count, detect);
+                    Interlocked.Increment(ref packetsRead);
                 }
             }
         }

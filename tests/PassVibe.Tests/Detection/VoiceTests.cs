@@ -47,20 +47,34 @@ public sealed class VoiceTests
         using var voice = new SpeechSynthesizer();
         using var pcm = new MemoryStream();
         voice.SetOutputToAudioStream(pcm, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
-        voice.Speak("Please turn down the background music while we are speaking.");
+        voice.Speak("Please turn down the background music while we are speaking. Keep listening through the next sentence.");
         var raw = pcm.ToArray();
         var start = raw.AsSpan().StartsWith("RIFF"u8) ? raw.AsSpan().IndexOf("data"u8) + 8 : 0;
-        var detected = false;
-        for (var offset = start; offset + 1024 <= raw.Length; offset += 1024)
+        for (var repetition = 0; repetition < 2; repetition++)
         {
-            for (var s = 0; s < frame.Length; s++)
+            var detectedAtStart = false;
+            var detectedLater = false;
+            for (var offset = start; offset + 1024 <= raw.Length; offset += 1024)
             {
-                frame[s] = BitConverter.ToInt16(raw, offset + s * 2) / 32768f;
+                for (var s = 0; s < frame.Length; s++)
+                {
+                    frame[s] = BitConverter.ToInt16(raw, offset + s * 2) / 32768f;
+                }
+
+                if (detector.Accept(frame))
+                {
+                    detectedAtStart |= offset - start < 48 * 1024;
+                    detectedLater |= offset - start >= 96 * 1024;
+                }
             }
 
-            detected |= detector.Accept(frame);
+            Assert.IsTrue(detectedAtStart);
+            Assert.IsTrue(detectedLater);
+            Array.Clear(frame);
+            for (var i = 0; i < 30; i++)
+            {
+                Assert.IsFalse(detector.Accept(frame));
+            }
         }
-
-        Assert.IsTrue(detected);
     }
 }

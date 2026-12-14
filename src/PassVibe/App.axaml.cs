@@ -6,6 +6,7 @@ using PassVibe.Audio.Services;
 using PassVibe.ViewModels;
 using PassVibe.Views;
 using PassVibe.Startup;
+using PassVibe.Updates;
 
 namespace PassVibe;
 
@@ -32,7 +33,11 @@ public partial class App : Application
             var executable = Path.Combine(AppContext.BaseDirectory, "PassVibe.exe");
             var loginStartup = OperatingSystem.IsWindows() && File.Exists(executable)
                 ? new WindowsLoginStartup(executable) : null;
-            var viewModel = new SettingsViewModel(engine, new SettingsStore(), loginStartup);
+            var viewModel = new SettingsViewModel(engine, new SettingsStore(), loginStartup)
+            {
+                Updates = new UpdateViewModel(new GitHubUpdates(), Shutdown,
+                    desktop.Args?.Contains("--update-failed") == true)
+            };
             DataContext = viewModel;
 
             settingsWindow = new SettingsWindow(viewModel, UpdateTrayTooltip);
@@ -42,6 +47,8 @@ public partial class App : Application
                 desktop.MainWindow = settingsWindow;
                 settingsWindow.Show();
             }
+
+            _ = viewModel.Updates.MonitorAsync(() => viewModel.AutoCheckUpdates);
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -79,7 +86,10 @@ public partial class App : Application
     /// <summary>响应托盘菜单中的“退出”项，允许窗口真正关闭并结束应用进程。</summary>
     /// <param name="sender">菜单项。</param>
     /// <param name="e">事件参数。</param>
-    private void OnExitClicked(object? sender, EventArgs e)
+    private void OnExitClicked(object? sender, EventArgs e) => Shutdown();
+
+    /// <summary>托盘退出与更新重启共用正常关闭路径，确保引擎归还音量。</summary>
+    private void Shutdown()
     {
         settingsWindow?.PrepareForExit();
         desktopLifetime?.Shutdown();
@@ -90,6 +100,7 @@ public partial class App : Application
     /// <param name="e">退出参数。</param>
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        (DataContext as SettingsViewModel)?.Updates.Stop();
         settingsWindow?.PrepareForExit();
         engine?.Dispose();
         engine = null;

@@ -10,6 +10,7 @@ namespace PassVibe.Audio.Models;
 /// <param name="RestoreMilliseconds">完整恢复音量所需的时长。</param>
 /// <param name="AutoDetect">是否在手动来源之外识别常见桌面助手和通话客户端。</param>
 /// <param name="EnabledOnLaunch">是否沿用上次的启用状态，首次启动默认启用。</param>
+/// <param name="AutoCheckUpdates">是否在启动后和驻留期间检查 GitHub 正式版，旧配置默认开启。</param>
 internal sealed record DuckingSettings(
     AudioChoice? Microphone = null,
     AudioChoice? Assistant = null,
@@ -20,7 +21,8 @@ internal sealed record DuckingSettings(
     int HoldMilliseconds = 600,
     int RestoreMilliseconds = 650,
     bool AutoDetect = true,
-    bool EnabledOnLaunch = true)
+    bool EnabledOnLaunch = true,
+    bool AutoCheckUpdates = true)
 {
     /// <summary>将磁盘中的参数限制在界面支持的范围，避免无效数值进入音量控制。</summary>
     /// <returns>参数修正后的配置副本。</returns>

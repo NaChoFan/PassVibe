@@ -2,6 +2,7 @@ namespace PassVibe.Audio.Control;
 
 internal sealed class DuckEnvelope
 {
+    private const int MaxUnobservedStepMilliseconds = 50;
     private long releaseAt;
     private long lastTick;
     private double fromGain = 1;
@@ -29,6 +30,16 @@ internal sealed class DuckEnvelope
         {
             releaseAt = now + hold;
         }
+        else if (elapsed > MaxUnobservedStepMilliseconds)
+        {
+            // 没有采样的时间不能当成整段静音。仍按有限步长前进，避免卡顿时保持期耗尽或恢复音量跳变。
+            if (now - elapsed < releaseAt)
+            {
+                releaseAt += elapsed - MaxUnobservedStepMilliseconds;
+            }
+
+            elapsed = MaxUnobservedStepMilliseconds;
+        }
 
         IsHolding = now < releaseAt;
         var target = IsHolding ? remaining : 1;
@@ -45,7 +56,7 @@ internal sealed class DuckEnvelope
             }
         }
 
-        // 后续按实际经过时间推进。恢复只计入停顿保持结束后的部分。
+        // 恢复只计入停顿保持结束后的有效时间，长时间漏采样已在上面限幅。
         transitionElapsed += IsHolding ? elapsed : Math.Min(elapsed, Math.Max(0, now - releaseAt));
         var progress = Math.Clamp(transitionElapsed / transitionDuration, 0, 1);
         // 降音从首个节拍开始；恢复缓入缓出。两条曲线在方向改变后均从当前值继续。

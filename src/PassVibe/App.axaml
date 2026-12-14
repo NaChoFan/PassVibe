@@ -64,7 +64,7 @@
                       Clicked="OnTrayIconClicked">
                 <TrayIcon.Menu>
                     <NativeMenu>
-                        <NativeMenuItem Header="打开设置" Click="OnOpenSettingsClicked" />
+                        <NativeMenuItem Header="{Binding Updates.TrayLabel}" Click="OnOpenSettingsClicked" />
                         <NativeMenuItem Header="{Binding ToggleLabel}" Command="{Binding ToggleCommand}" />
                         <NativeMenuItemSeparator />
                         <NativeMenuItem Header="退出" Click="OnExitClicked" />

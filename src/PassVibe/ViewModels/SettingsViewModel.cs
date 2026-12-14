@@ -110,6 +110,22 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>更新状态与命令独立于音频刷新，设计器使用无网络的空实例。</summary>
+    public UpdateViewModel Updates { get; init; } = new();
+
+    /// <summary>是否定期检查正式版，单独保存此项，避免触发音频引擎重新配置。</summary>
+    public bool AutoCheckUpdates
+    {
+        get => applied.AutoCheckUpdates;
+        set
+        {
+            if (value == applied.AutoCheckUpdates) return;
+            applied = applied with { AutoCheckUpdates = value };
+            SaveApplied(value ? "已开启自动检查更新。" : "已关闭自动检查，仍可手动检查更新。");
+            Changed(nameof(AutoCheckUpdates));
+        }
+    }
+
     /// <summary>当前运行环境提供登录启动项服务时显示复选框。</summary>
     public bool CanSetLoginStartup => loginStartup is not null;
 
@@ -597,7 +613,8 @@ internal sealed class SettingsViewModel : INotifyPropertyChanged
             holdMilliseconds,
             restoreMilliseconds,
             autoDetect,
-            enableNow).Normalize();
+            enableNow,
+            applied.AutoCheckUpdates).Normalize();
 
         if (settings.Validate() is string error)
         {

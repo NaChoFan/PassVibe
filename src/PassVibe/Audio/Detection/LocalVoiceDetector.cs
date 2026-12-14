@@ -4,9 +4,13 @@ namespace PassVibe.Audio.Detection;
 
 internal sealed class LocalVoiceDetector : IDisposable
 {
+    private const int FramesPerSegment = 48;
+    private const int FramesBeforeIdle = 8;
     private readonly float[] silence = new float[512];
     private readonly VoiceActivityDetector detector;
     private readonly double floorPower;
+    private int segmentFrames;
+    private int silentFrames;
 
     /// <summary>在本机载入 Silero ONNX VAD，用电平参数限制模型可判为语音的输入。</summary>
     /// <param name="floorDb">检测的最低输入电平，单位 dBFS。</param>
@@ -30,7 +34,7 @@ internal sealed class LocalVoiceDetector : IDisposable
         config.SampleRate = 16000;
         config.NumThreads = 1;
         config.Provider = "cpu";
-        detector = new VoiceActivityDetector(config, 20);
+        detector = new VoiceActivityDetector(config, 2);
         floorPower = Math.Pow(10, floorDb / 10.0);
     }
 
@@ -46,8 +50,31 @@ internal sealed class LocalVoiceDetector : IDisposable
         }
 
         var audible = power / frame.Length >= floorPower;
+        if (audible)
+        {
+            silentFrames = 0;
+        }
+        else if (silentFrames == FramesBeforeIdle)
+        {
+            return false;
+        }
+        else if (++silentFrames == FramesBeforeIdle)
+        {
+            // 256 毫秒静音已足够结束旧语音。重置后等待新信号，避免一直对静音推理。
+            detector.Reset();
+            segmentFrames = 0;
+            return false;
+        }
+
         detector.AcceptWaveform(audible ? frame : silence);
         var speech = audible && detector.IsSpeechDetected();
+        if (++segmentFrames == FramesPerSegment)
+        {
+            // 本功能只需要语音状态。提交并丢弃旧样本，保留 Silero 的递归状态和说话判定。
+            detector.Flush();
+            segmentFrames = 0;
+        }
+
         while (!detector.IsEmpty())
         {
             // 清掉模型完成的语音片段，只使用实时布尔结果，不提取或保存录音。

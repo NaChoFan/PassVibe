@@ -18,8 +18,14 @@ public sealed class DuckingTests
         gate.Tick(50, false, 0.25, 400, 500);
         gate.Tick(100, false, 0.25, 400, 500);
         gate.Tick(200, true, 0.25, 400, 500);
-        gate.Tick(450, false, 0.25, 400, 500);
+        for (var now = 225; now <= 450; now += 25)
+        {
+            gate.Tick(now, false, 0.25, 400, 500);
+        }
+
         Assert.AreEqual(0.25, gate.Gain, 0.0001);
+        gate.Tick(500, false, 0.25, 400, 500);
+        gate.Tick(545, false, 0.25, 400, 500);
         gate.Tick(590, false, 0.25, 400, 500);
         gate.Tick(635, false, 0.25, 400, 500);
         Assert.IsTrue(gate.Gain > 0.25 && gate.Gain < 1);
@@ -67,9 +73,9 @@ public sealed class DuckingTests
         Assert.AreEqual(1, envelope.Gain, .0001);
     }
 
-    /// <summary>验证线程错过若干节拍时，恢复按保持期结束后的实际时间完成。</summary>
+    /// <summary>验证长时间漏采样不会耗尽当前保持期，恢复中再卡顿时也只推进一个有限步长。</summary>
     [TestMethod]
-    public void RecoveryUsesActualTimeWhenTicksAreDelayed()
+    public void DelayedTicksDoNotJumpToFullVolumeBetweenWords()
     {
         var envelope = new DuckEnvelope();
         envelope.Reset(0);
@@ -78,14 +84,23 @@ public sealed class DuckingTests
         envelope.Tick(96, true, 0.2, 150, 200);
         Assert.AreEqual(0.2, envelope.Gain, 0.0001);
 
-        envelope.Tick(346, false, 0.2, 150, 200);
-        Assert.AreEqual(0.6, envelope.Gain, 0.0001);
-        envelope.Tick(446, false, 0.2, 150, 200);
-        Assert.AreEqual(1, envelope.Gain, 0.0001);
+        envelope.Tick(1000, false, 0.2, 150, 200);
+        Assert.IsTrue(envelope.IsHolding);
+        Assert.AreEqual(0.2, envelope.Gain, 0.0001);
+        envelope.Tick(1050, false, 0.2, 150, 200);
+        envelope.Tick(1100, false, 0.2, 150, 200);
+        envelope.Tick(2000, false, 0.2, 150, 200);
+        Assert.AreEqual(0.325, envelope.Gain, 0.0001);
 
-        // 正好在上一轮回到原音量后开口，下一轮仍应在首个节拍开始压低。
-        envelope.Tick(462, true, 0.2, 150, 200);
-        Assert.IsTrue(envelope.Gain is > 0.2 and < 1);
+        envelope.Tick(2016, true, 0.2, 150, 200);
+        Assert.IsTrue(envelope.Gain is > 0.2 and < 0.325);
+
+        for (var now = 2032; now <= 2450; now += 16)
+        {
+            envelope.Tick(now, false, 0.2, 150, 200);
+        }
+
+        Assert.AreEqual(1, envelope.Gain, 0.0001);
     }
 
     /// <summary>验证语音首帧不会把之前的静音计入降音，后续晚到的节拍能到达目标。</summary>
