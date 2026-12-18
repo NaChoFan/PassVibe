@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -41,6 +42,7 @@ class PilotTests(unittest.TestCase):
         self.git("add", ".")
         self.git("-c", "user.name=Test", "-c", "user.email=t@example.org", "commit", "-qm", "base")
         p.env["SOURCE"] = self.git("rev-parse", "HEAD")
+        (root / "request.json").write_text('{"required_ids":["1"]}', encoding="utf-8")
         self.result("change")
 
     def api(self, path, payload=None):
@@ -62,7 +64,34 @@ class PilotTests(unittest.TestCase):
 
     def result(self, choice):
         (p.DATA / "result.json").write_text(json.dumps(dict(
-            decision=choice, summary="change @other", details="try this")), encoding="utf-8")
+            decision=choice, summary="change @other", details="try this",
+            items=[dict(id="1", state="implemented", files=["src/Sample.cs"],
+                        evidence="entry", check="verify")] if choice == "change" else [])), encoding="utf-8")
+
+    def test_preserve_decisions(self):
+        def comment(i, login="owner", body="/codex keep", kind="User"):
+            return dict(id=i, body=body, user=dict(login=login, type=kind))
+        pages = {
+            "issues/7/comments?per_page=100&page=1": [comment(1, body="/codex 1. one\n2. two")] +
+                [comment(i, "other") for i in range(2, 101)],
+            "issues/7/comments?per_page=100&page=2": [comment(101, "github-actions[bot]", "question", "Bot"),
+                comment(104), comment(105)],
+            "issues/8/comments?per_page=100&page=1": [comment(102), comment(103, body="untrusted")]}
+        pr = self.api("pulls", {"head": "codex/issue-7"})
+        with patch.object(p, "api", side_effect=pages.__getitem__):
+            history = p.discussion(7, [pr], dict(comment=comment(104)))
+        self.assertEqual([x["thread"] for x in history], [7, 7, 8])
+        self.assertIn("reference", history[1])
+        self.assertEqual(p.requirements("issue", history, "retry"), ["1", "2"])
+        self.assertEqual(p.requirements("1、A\n2、B\n3、C\n4、D", history, "retry"), list("1234"))
+
+    def test_partial_delivery(self):
+        item = p.decision()["items"][0]
+        for items in ([item], [item, item], [item, dict(item, id="2", state="blocked")],
+                      [item, dict(item, id="2", files=["tests/manual.md"])],
+                      [item, dict(item, id="2", files=["src/missing.cs"])]):
+            with self.assertRaises(ValueError):
+                p.validate_coverage(["1", "2"], items, {"src/Sample.cs", "tests/manual.md"})
 
     def build(self):
         p.collect()
@@ -105,6 +134,33 @@ class PilotTests(unittest.TestCase):
                 p.target(dict(issue=dict(number=7), comment=dict(
                     body=body, user=dict(login=login, type="User"))), "owner", "owner/repo")
 
+    def test_org_reviewer_and_restricted_pr_creation(self):
+        p.env["PILOT_REVIEWER"] = "reviewer"
+        event = dict(issue=dict(number=7), comment=dict(body="/codex 调整",
+                     user=dict(login="reviewer", type="User")))
+        self.assertEqual(p.target(event, p.reviewer(), "owner/repo"), (7, "调整"))
+        event["comment"]["user"]["login"] = "owner"
+        with self.assertRaises(ValueError):
+            p.target(event, p.reviewer(), "owner/repo")
+        self.source.write_bytes(b"// reviewed\n")
+        self.build()
+
+        def restricted(path, payload=None):
+            if path == "pulls":
+                raise subprocess.CalledProcessError(1, "gh")
+            if path.startswith("pulls?"):
+                self.assertIn("head=owner:codex/issue-7", path)
+            return self.api(path, payload)
+
+        with patch.object(p, "api", side_effect=restricted):
+            p.publish()
+        self.assertFalse(self.prs)
+        path, body = self.requests[-1]
+        self.assertEqual(path, "issues/7/comments")
+        self.assertIn("@reviewer", body)
+        self.assertIn("/owner/repo/compare/main...codex/issue-7", body)
+        self.assertIn(p.env["ARTIFACT"], body)
+
     def test_no_changes(self):
         for choice in ("ask", "skip"):
             self.result(choice)
@@ -114,6 +170,7 @@ class PilotTests(unittest.TestCase):
         self.assertFalse(self.prs)
 
     def test_protected_paths(self):
+        self.source.write_bytes(b"// change\n")
         folder = self.project / ".github"
         folder.mkdir()
         (folder / "inject.yml").write_bytes(b"unsafe")

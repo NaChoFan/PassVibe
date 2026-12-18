@@ -35,6 +35,16 @@ def issue_ref(number):
     return f"codex/issue-{int(number)}"
 
 
+def reviewer():
+    return env.get("PILOT_REVIEWER") or env["GITHUB_REPOSITORY_OWNER"]
+
+
+def managed(pr):
+    return (pr["user"]["login"] in ("github-actions[bot]", reviewer())
+            and pr["state"] == "open" and pr["base"]["ref"] == env["BASE"]
+            and (pr["head"].get("repo") or {}).get("full_name") == env["GITHUB_REPOSITORY"])
+
+
 def target(event, owner, repo):
     """Only the owner may start revisions. Never follow a contributor's PR head."""
     issue = event["issue"]
@@ -51,37 +61,67 @@ def target(event, owner, repo):
     if "pull_request" in issue:
         pr = api(f"pulls/{number}")
         branch = re.fullmatch(r"codex/issue-([1-9]\d*)", pr["head"]["ref"])
-        if (not branch or pr["head"]["repo"]["full_name"] != repo
-                or pr["user"]["login"] != "github-actions[bot]" or pr["state"] != "open"):
+        if not branch or not managed(pr) or pr["head"]["repo"]["full_name"] != repo:
             raise ValueError("Not a managed pull request")
         number = int(branch[1])
     return number, text[6:].strip()
 
 
+def discussion(number, prs, event):
+    """Collect authenticated decisions across the issue and its managed PR."""
+    current = event.get("comment")
+    records = {}
+    for thread in [number] + [pr["number"] for pr in prs if managed(pr)]:
+        page = 1
+        while True:
+            comments = api(f"issues/{thread}/comments?per_page=100&page={page}")
+            for c in comments:
+                if current and c["id"] >= current["id"]:
+                    continue
+                user = c["user"]
+                body = (c["body"] or "").strip()
+                if user["type"] == "User" and user["login"] == reviewer() and re.match(r"^/codex(?:\s|$)", body):
+                    records[c["id"]] = dict(thread=thread, decision=body[6:].strip())
+                elif user["type"] == "Bot" and user["login"] == "github-actions[bot]":
+                    records[c["id"]] = dict(thread=thread, reference=body[:3500])
+            if len(comments) < 100:
+                break
+            page += 1
+    return [records[key] for key in sorted(records)]
+
+
+def requirements(body, history, request):
+    # Preserve the original numbered scope even when later replies concern one detail.
+    for text in [body] + [c["decision"] for c in history if "decision" in c] + [request]:
+        ids = re.findall(r"(?m)^[ \t]*(?:[-*][ \t]+)?([1-9]\d{0,2})(?:[、）)]|\.(?!\d))\s*\S", text)
+        if ids:
+            return list(dict.fromkeys(ids))
+    return ["1"]
+
+
 def prepare():
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     owner = env["GITHUB_REPOSITORY_OWNER"]
-    number, request = target(event, owner, env["GITHUB_REPOSITORY"])
+    number, request = target(event, reviewer(), env["GITHUB_REPOSITORY"])
     issue = api(f"issues/{number}")
     if issue["state"] != "open" or "pull_request" in issue:
         raise ValueError("Expected an open issue")
     branch = issue_ref(number)
     refs = api(f"git/matching-refs/heads/{branch}")
     head = next((r["object"]["sha"] for r in refs if r["ref"] == "refs/heads/" + branch), "")
+    prs = []
     if head:
         if not event.get("comment"):
             return  # Do not replay an already-published initial delivery.
         prs = api(f"pulls?state=all&head={owner}:{branch}")
-        if prs and not any(p["state"] == "open" and p["user"]["login"] == "github-actions[bot]"
-                           and p["base"]["ref"] == env["BASE"] for p in prs):
+        if prs and not any(managed(p) for p in prs):
             raise ValueError("Closed or unmanaged pull request")
         if not prs and api(f"commits/{head}")["commit"]["message"].splitlines()[0] != subject(number):
             raise ValueError("Branch collision")
-    history = api(f"issues/{number}/comments?per_page=100")
-    context = dict(title=issue["title"], body=(issue["body"] or "")[:12000],
-                   history=[c["body"][:2000] for c in history
-                            if c["user"]["login"] in (owner, "github-actions[bot]")][-6:],
-                   owner_request=request[:6000])
+    history = discussion(number, prs, event)
+    body = issue["body"] or ""
+    context = dict(title=issue["title"], body=body, history=history, owner_request=request,
+                   required_ids=requirements(body, history, request))
     (ROOT / "request.json").write_text(json.dumps(context, ensure_ascii=False), encoding="utf-8")
     output(number=number, sha=head or env["GITHUB_SHA"], previous=head or "new")
 
@@ -96,11 +136,31 @@ def collect():
     result = decision()
     if result["decision"] == "change":
         run("git", "add", "-A", cwd=project)
+        context = json.loads((ROOT / "request.json").read_text(encoding="utf-8"))
+        changed = set(run("git", "diff", "--cached", "--name-only", "-z", env["SOURCE"],
+                          cwd=project).decode().split("\0"))
+        validate_coverage(context["required_ids"], result["items"], changed)
         patch = run("git", "diff", "--cached", "--binary", env["SOURCE"], cwd=project)
         if not 0 < len(patch) <= 300000:
             raise ValueError("Empty or oversized change")
         (DATA / "change.patch").write_bytes(patch)
     output(decision=result["decision"])
+
+
+def validate_coverage(required, items, changed):
+    ids = [item["id"] for item in items]
+    if len(set(ids)) != len(ids) or not set(required).issubset(ids):
+        raise ValueError("Missing or duplicate acceptance items")
+    for item in items:
+        if not all(item[k].strip() for k in ("id", "evidence", "check")):
+            raise ValueError("Missing evidence or verification steps")
+        if item["state"] == "implemented":
+            if not any(path and path in changed and not path.endswith(".md") for path in item["files"]):
+                raise ValueError("Implementation has no matching source change")
+        elif item["state"] not in ("existing", "withdrawn"):
+            raise ValueError("Unresolved requirement")
+    if not any(i["state"] == "implemented" for i in items):
+        raise ValueError("No implemented requirement")
 
 
 def decision():
@@ -149,7 +209,12 @@ def message(result):
     def quote(value):
         text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", value[:2200])
         return "    " + text.replace("@", "＠").replace("\n", "\n    ")
-    return quote(result["summary"]) + "\n\n" + quote(result["details"])
+    sections = [quote(result["summary"]), quote(result["details"])]
+    labels = dict(implemented="已修改，待验收", existing="已有，待核验", withdrawn="维护者已撤回", blocked="待决定")
+    for item in result["items"]:
+        sections.append(quote(f"{item['id']}. {labels[item['state']]} · {item['evidence']}\n"
+                              f"核验方法　{item['check']}"))
+    return "\n\n".join(sections)
 
 
 def publish():
@@ -162,7 +227,7 @@ def publish():
     note = message(result)
     if result["decision"] != "change":
         title = "需要你决定" if result["decision"] == "ask" else "建议暂不修改"
-        api(f"issues/{number}/comments", {"body": f"@{owner} **{title}**\n\n{note}\n\n继续请回复 `/codex 你的决定`。"})
+        api(f"issues/{number}/comments", {"body": f"@{reviewer()} **{title}**\n\n{note}\n\n继续请回复 `/codex 你的决定`。"})
         return
     if (env["BUILD"] != "success" or not env["ARTIFACT"]
             or api(f"issues/{number}")["state"] != "open"):
@@ -186,15 +251,26 @@ def publish():
     prs = api(f"pulls?state=open&head={owner}:{branch}")
     if prs:
         pr = prs[0]
-        if pr["base"]["ref"] != env["BASE"] or pr["user"]["login"] != "github-actions[bot]":
+        if not managed(pr):
             raise ValueError("Unexpected pull request")
     else:
-        pr = api("pulls", {"title": f"处理 Issue #{number}", "head": branch, "base": env["BASE"],
-                           "body": f"Closes #{number}\n\n{note}\n\n各轮测试包见下方评论，请人工验收后合并。"})
+        try:
+            pr = api("pulls", {"title": f"处理 Issue #{number}", "head": branch, "base": env["BASE"],
+                               "body": f"Closes #{number}\n\n{note}\n\n各轮测试包见下方评论，请人工验收后合并。"})
+        except subprocess.CalledProcessError:
+            # A timed-out request may have created a PR. Check before offering manual creation.
+            existing = api(f"pulls?state=open&head={owner}:{branch}")
+            pr = next((p for p in existing if managed(p)), None)
+            if pr is None:
+                compare = f"https://github.com/{env['GITHUB_REPOSITORY']}/compare/{env['BASE']}...{branch}?expand=1"
+                api(f"issues/{number}/comments", {"body": f"@{reviewer()} 已推送 {commit[:10]}，未能自动创建 PR。"
+                    f"请[手动创建 PR]({compare})。\n\n{note}\n\n[下载测试包]({env['ARTIFACT']}) · "
+                    f"[查看构建记录]({env['RUN_URL']})"})
+                return
     version = f"issue-{number}.{env['GITHUB_RUN_NUMBER']}.{env['GITHUB_RUN_ATTEMPT']}"
     status = "测试已通过" if env.get("TESTS") == "测试已通过" else "仅验证编译和打包，未确认自动化测试"
     platform = "iOS 模拟器" if env.get("PLATFORM") == "ios" else "Windows x64"
-    body = (f"@{owner} **请验收 {version}** · {commit[:10]} · {status}\n\n{note}\n\n"
+    body = (f"@{reviewer()} **请验收 {version}** · {commit[:10]} · {status}\n\n{note}\n\n"
             f"[下载 {platform} 测试包]({env['ARTIFACT']}) · [查看构建记录]({env['RUN_URL']})\n\n"
             "需要调整请回复 `/codex 修改意见`，将继续更新本 PR。")
     api(f"issues/{pr['number']}/comments", {"body": body})
@@ -203,7 +279,7 @@ def publish():
 def failed():
     event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     number = int(event["issue"]["number"])
-    api(f"issues/{number}/comments", {"body": f"@{env['GITHUB_REPOSITORY_OWNER']} 本轮未能完成交付。"
+    api(f"issues/{number}/comments", {"body": f"@{reviewer()} 本轮未能完成交付。"
         f"[查看失败步骤]({env['RUN_URL']})。排除问题后可用 /codex 重试。"})
 
 
