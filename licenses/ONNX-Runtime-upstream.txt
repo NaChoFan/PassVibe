@@ -1,0 +1,1 @@
+ONNX Runtime is distributed with sherpa-onnx. The upstream third-party notices are maintained by the ONNX Runtime project at https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt

@@ -5,21 +5,45 @@ using System.Runtime.InteropServices;
 
 namespace PassVibe.Updates;
 
-/// <summary>为 Windows 独立发布目录准备同盘更新，退出前不修改现有应用文件。</summary>
+/// <summary>根据 Windows 安装布局分派更新；安装版交由安装向导维护，便携版同盘替换。</summary>
 internal static class WindowsInstaller
 {
     private static readonly DirectoryInfo Install = new(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+    private static readonly string LocalData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-    /// <summary>只替换按发布包原样解压的独立目录，避免误移动开发输出或共享下载目录。</summary>
+    /// <summary>仅在固定安装位置且同时存在安装标记与卸载记录时请求安装版资产。</summary>
+    internal static bool IsInstalled => OperatingSystem.IsWindows() && IsManagedDirectory(Install.FullName, LocalData);
+
+    /// <summary>只自动更新可识别的 x64 自包含目录，排除设置目录、开发输出及不完整的安装版。</summary>
     internal static bool Supported => OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64
         && Install.Parent is not null && Install.Name.Equals("PassVibe", StringComparison.OrdinalIgnoreCase)
-        && !string.Equals(Install.Parent.FullName, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(Install.Parent.FullName, LocalData, StringComparison.OrdinalIgnoreCase)
         && string.Equals(Environment.ProcessPath, Path.Combine(Install.FullName, "PassVibe.exe"), StringComparison.OrdinalIgnoreCase)
         && File.Exists(Path.Combine(Install.FullName, "coreclr.dll"))
-        && !Install.Attributes.HasFlag(FileAttributes.ReparsePoint);
+        && !Install.Attributes.HasFlag(FileAttributes.ReparsePoint)
+        && (IsInstalled || IsPortableDirectory(Install.FullName, LocalData));
 
-    /// <summary>后台下载、校验和解压，同盘暂存可确保安装时仅需重命名目录。</summary>
+    /// <summary>匹配安装脚本的固定路径和三个文件，防止在已复制或损坏的安装目录中执行升级。</summary>
+    /// <param name="root">不带尾部分隔符的程序绝对目录。</param>
+    /// <param name="localData">当前用户的本地应用数据目录。</param>
+    /// <returns>仅完整的当前用户安装布局返回真，安装器写入前还会验证标记内容。</returns>
+    internal static bool IsManagedDirectory(string root, string localData) =>
+        string.Equals(root, Path.Combine(localData, "Programs", "PassVibe"), StringComparison.OrdinalIgnoreCase)
+        && File.Exists(Path.Combine(root, "PassVibe.installed"))
+        && File.Exists(Path.Combine(root, "unins000.exe"))
+        && File.Exists(Path.Combine(root, "unins000.dat"));
+
+    /// <summary>安装路径或任一安装痕迹均禁止使用整目录替换，避免破坏卸载记录。</summary>
+    /// <param name="root">待判断的程序绝对目录，基础运行库检查由调用方完成。</param>
+    /// <param name="localData">当前用户的本地应用数据目录。</param>
+    /// <returns>目录位于安装版保留路径之外且没有安装痕迹时返回真。</returns>
+    internal static bool IsPortableDirectory(string root, string localData) =>
+        !string.Equals(root, Path.Combine(localData, "Programs", "PassVibe"), StringComparison.OrdinalIgnoreCase)
+        && !File.Exists(Path.Combine(root, "PassVibe.installed"))
+        && !File.Exists(Path.Combine(root, "unins000.exe"))
+        && !File.Exists(Path.Combine(root, "unins000.dat"));
+
+    /// <summary>下载前重新核对渠道。仅便携版解压并启动目录替换助手，安装版运行已校验的向导。</summary>
     /// <param name="client">GitHub 下载客户端。</param>
     /// <param name="release">已经用户确认的正式版。</param>
     /// <param name="progress">下载百分比回调。</param>
@@ -28,8 +52,14 @@ internal static class WindowsInstaller
     /// <exception cref="IOException">无写入权限、磁盘空间不足或助手未能就绪。</exception>
     internal static async Task PrepareAsync(GitHubUpdates client, AppRelease release, IProgress<int> progress, CancellationToken token)
     {
-        if (!Supported || release.Version <= GitHubUpdates.Current)
+        if (!Supported || release.IsSetup != IsInstalled || release.Version <= GitHubUpdates.Current)
             throw new InvalidOperationException("当前目录或目标版本不支持自动更新。");
+
+        if (release.IsSetup)
+        {
+            await SetupLauncher.StartAsync(client, release, progress, token).ConfigureAwait(false);
+            return;
+        }
 
         var stage = Path.Combine(Install.Parent!.FullName, ".PassVibe-update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
@@ -75,6 +105,8 @@ internal static class WindowsInstaller
         archive.ExtractToDirectory(stage, overwriteFiles: false);
 
         var root = Path.Combine(stage, "PassVibe");
+        if (!IsPortableDirectory(root, LocalData))
+            throw new InvalidDataException("便携包中含有安装版文件。");
         foreach (var name in new[] { "PassVibe.exe", "PassVibe.dll", "PassVibe.runtimeconfig.json", "hostfxr.dll",
                      "coreclr.dll", "sherpa-onnx-c-api.dll", "silero_vad.onnx" })
         {

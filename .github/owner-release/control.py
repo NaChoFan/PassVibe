@@ -113,7 +113,12 @@ def notes(sha, version):
     commits = run("git", "log", "--first-parent", "--format=%H %s", span).splitlines()
     history = ENV["GITHUB_SERVER_URL"] + "/" + ENV["GITHUB_REPOSITORY"]
     link = history + ("/compare/" + previous + "..." + sha if previous else "/commits/" + sha)
-    lines = ["## 更新内容", "", f"本次汇总自 {previous or '项目开始'} 以来的 {len(commits)} 次主线提交。[完整记录]({link})", ""]
+    lines = ["## 安装与更新", "",
+             f"- Windows x64 安装版请运行 `PassVibe-{version}-win-x64-setup.exe`。首次换用安装版，请从托盘退出便携版，安装后按需重新开启开机自启。",
+             f"- Windows 便携版请完整解压 `PassVibe-{version}-win-x64.zip`。v1.1.x 可在窗口顶部点击版本号更新，继续使用便携版。v1.0.x 需手动下载。",
+             "- 在设置底部点击「检查更新」。若启动时离线，联网后可立即重试。确认后才会下载。",
+             "- macOS 按芯片选择 osx-arm64 或 osx-x64 压缩包，将 PassVibe.app 移入应用程序。未使用 Apple Developer ID 签名或公证。",
+             "", "## 更新内容", "", f"本次汇总自 {previous or '项目开始'} 以来的 {len(commits)} 次主线提交。[完整记录]({link})", ""]
     entries = []
     for row in commits:
         oid, _, subject = row.partition(" ")
@@ -140,7 +145,7 @@ def notes(sha, version):
     return "\n".join(lines) + f"\n\n构建版本 v{version} · {sha[:12]}\n"
 
 
-def assets(folder, profile):
+def assets(folder, profile, version):
     paths = {}
     for p in folder.rglob("*"):
         if p.is_symlink():
@@ -151,11 +156,9 @@ def assets(folder, profile):
                 or p.name.startswith("SHA256SUMS") or p.name in paths or not 0 < p.stat().st_size < 2**31):
             raise ValueError("发布文件名、大小或唯一性校验失败")
         paths[p.name] = p
-    for pattern in profile["required"]:
-        if not any(re.fullmatch(pattern, name) for name in paths):
-            raise ValueError("缺少交付文件 " + pattern)
-    if not paths:
-        raise ValueError("空发布")
+    expected = {name.format(version=version) for name in profile["required"]}
+    if not paths or expected != paths.keys():
+        raise ValueError("交付文件缺失、版本错误或存在多余资产 " + str(expected ^ paths.keys()))
     hashes = []
     for name, path in sorted(paths.items()):
         with path.open("rb") as stream:
@@ -172,7 +175,7 @@ def publish():
     tag = "v" + version
     sha = ENV["GITHUB_SHA"]
     profile = json.loads(PROFILE.read_text(encoding="utf-8"))
-    files = assets(Path("packages"), profile)
+    files = assets(Path("packages"), profile, version)
     if profile.get("versioned_hash"):
         extra = Path("packages") / ("SHA256SUMS-" + version + ".txt")
         extra.write_bytes(files[-1].read_bytes())
@@ -185,8 +188,12 @@ def publish():
         "--title", profile["product"] + " " + version, "--notes-file", "changes.md")
     run("gh", "release", "upload", tag, *map(str, files))
     release = json.loads(run("gh", "release", "view", tag, "--json", "assets,isDraft,targetCommitish"))
+    local = {}
+    for path in files:
+        with path.open("rb") as stream:
+            local[path.name] = (path.stat().st_size, "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest())
     if (not release["isDraft"] or release["targetCommitish"] != sha or
-            {a["name"]: a["size"] for a in release["assets"]} != {p.name: p.stat().st_size for p in files}):
+            {a["name"]: (a["size"], a.get("digest")) for a in release["assets"]} != local):
         raise ValueError("草稿或上传内容校验失败")
     run("gh", "release", "edit", tag, "--draft=false", "--latest")
     print("已发布", tag, sha)

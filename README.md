@@ -78,19 +78,29 @@
 
 ## 📦 快速上手
 
-### 直接运行发布版
-1. 下载或构建对应平台发布目录，保留同目录下的 `silero_vad.onnx` 与原生运行库。
-2. 运行 `PassVibe.exe`（Windows）或 `PassVibe`（macOS）。
-3. 播放背景音乐后即可直接开始语音对话，无需繁琐配置；最小化或关闭窗口会自动隐藏到托盘 / 菜单栏。
+### 选择发布版
+
+从[最新正式版](https://github.com/NaChoFan/PassVibe/releases/latest)下载，校验值见同页的 `SHA256SUMS.txt`。包内已包含 .NET 运行时。
+
+| 平台 | 下载文件 | 使用方法 |
+| --- | --- | --- |
+| Windows x64 安装版 | `PassVibe-版本-win-x64-setup.exe` | 安装到当前用户的 `%LOCALAPPDATA%\Programs\PassVibe`，从开始菜单启动，在 Windows 的「已安装的应用」中卸载。 |
+| Windows x64 便携版 | `PassVibe-版本-win-x64.zip` | 完整解压，在独立的 `PassVibe` 文件夹中运行 `PassVibe.exe`。不要放入上述安装路径或设置目录。 |
+| macOS | `PassVibe-版本-osx-arm64.zip` 或 `-osx-x64.zip` | Apple 芯片选 arm64，Intel 选 x64。解压后将 `PassVibe.app` 移入「应用程序」。 |
+
+**从便携版切换到安装版**时，先从托盘退出旧程序，再运行安装包。两种版本共用设置，安装和卸载都会保留设置文件。若曾开启「开机自动启动」，在新位置重新开启，使启动项指向安装版。请勿把安装包改名为 `PassVibe.exe` 覆盖程序。
+
+Windows 安装包未做代码签名，macOS 版本未使用 Apple Developer ID 签名或公证。首次启动时系统可能提示确认来源。
 
 > **macOS 首次运行提示**：系统会请求「麦克风」权限（用于本地语音活动检测）以及「自动化」权限（用于调节 Apple Music / Spotify / VLC 的独立音量）。
 
 ### 检查更新
 
-点击设置底部的「手动检查更新」或窗口顶部的版本号，即可在状态栏上方查看结果。默认在启动约 8 秒后检查一次，持续运行时每 24 小时再检查一次。关闭「自动检查更新」后仍可手动检查。检查只向 GitHub 查询本项目的最新正式版，不会自动下载或打断通话。
+点击设置底部「自动检查更新」旁的「检查更新」或窗口顶部的版本号，在状态栏上方查看结果。默认在启动约 8 秒后检查，持续运行时每 24 小时再检查一次。后台联网失败不会阻塞启动。即使自动检查已关闭、当天已检查或后台仍在等待，恢复网络后也可立即检查，失败时点击「重新检查」。只查询 GitHub 最新正式版，确认后才会下载。
 
-- Windows x64 用户请保留解压后的独立 `PassVibe` 文件夹。点击「下载并重启」后，程序会校验包大小、GitHub 提供的 SHA-256 和程序集版本，再恢复媒体音量、退出并替换程序。旧目录保留在同级的 `PassVibe.backup-日期时间`，确认新版正常后可自行清理。若新版启动后 5 秒内退出，更新助手会尝试恢复旧版。
-- macOS、非标准目录或缺少校验信息时，请点击「GitHub 发布页」下载并手动安装。旧版 v1.0.1 没有检查入口，首次升级需要手动下载。
+- **安装版**点击「下载并安装」。程序校验大小、GitHub 的 SHA-256、安装器身份和版本后正常退出，安装向导原位升级并重新启动。
+- **便携版**点击「下载并重启」。程序校验 ZIP 大小、SHA-256、目录和程序集版本后正常退出。旧目录保留在同级的 `PassVibe.backup-日期时间`，确认新版正常后可自行清理。若新版启动后 5 秒内退出，更新助手会尝试恢复旧版。v1.1.x 可点击顶部版本号继续通过 ZIP 升级。
+- **v1.0.x、macOS 或未显示安装按钮**请从发布页手动下载。安装目录不完整、资产名称或摘要不符时不会跨渠道更新。
 
 ### 从源码构建与发布
 
@@ -104,12 +114,14 @@ dotnet build .\src\PassVibe\PassVibe.csproj -c Release
 dotnet test .\tests\PassVibe.Tests\PassVibe.Tests.csproj -c Release
 
 # 发布 Windows (x64)
-dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r win-x64 --self-contained false -o .\publish\win-x64
+dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r win-x64 --self-contained true -o .\publish\win-x64
 
 # 发布 macOS (Apple Silicon / Intel)
-dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-arm64 --self-contained false -o .\publish\osx-arm64
-dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-x64 --self-contained false -o .\publish\osx-x64
+dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-arm64 --self-contained true -o .\publish\osx-arm64
+dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-x64 --self-contained true -o .\publish\osx-x64
 ```
+
+完整打包、安装测试和正式发布步骤见[发布说明](.github/owner-release/README.md)。
 
 ### 只读设备诊断模式
 

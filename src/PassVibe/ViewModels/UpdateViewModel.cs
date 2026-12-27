@@ -12,7 +12,8 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
     private readonly Action? shutdown;
     private readonly CancellationTokenSource lifetime = new();
     private AppRelease? release;
-    private bool busy;
+    private CancellationTokenSource? operation;
+    private bool checkingAutomatically;
     private string message;
 
     /// <summary>绑定更新操作，设计器不传客户端，禁止联网或启动外部程序。</summary>
@@ -29,9 +30,10 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
         OpenPageCommand = new RelayCommand(OpenPage);
         DismissCommand = new RelayCommand(() =>
         {
-            if (busy) return;
+            if (!Idle) return;
             message = "";
             release = null;
+            CanRetry = false;
             Refresh();
         });
     }
@@ -44,8 +46,14 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
     /// <summary>托盘菜单提示用户可在设置窗口查看新版。</summary>
     public string TrayLabel => release is null ? "打开设置" : $"打开设置 · 新版 v{release.Version}";
 
-    /// <summary>查询或安装期间禁用重复操作。</summary>
-    public bool Idle => !busy;
+    /// <summary>仅在没有检查或安装任务时允许确认下载及收起结果。</summary>
+    public bool Idle => operation is null;
+
+    /// <summary>允许手动检查打断后台请求，手动查询和安装交接期间则禁止再次提交。</summary>
+    public bool CanCheck => Idle || checkingAutomatically;
+
+    /// <summary>上一次手动查询失败时在固定提示区提供重试入口，无需重新滚动到设置卡片。</summary>
+    public bool CanRetry { get; private set; }
 
     /// <summary>仅当有操作反馈或新版信息时展开提示。</summary>
     public bool HasMessage => message.Length > 0;
@@ -62,10 +70,13 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
     /// <summary>只对可安全替换且有摘要的 Windows 发布版显示安装命令。</summary>
     public bool CanInstall => release?.Sha256 is not null && WindowsInstaller.Supported && shutdown is not null;
 
+    /// <summary>确认按钮标明实际升级方式，安装版交给安装程序，便携版替换后重启。</summary>
+    public string InstallLabel => WindowsInstaller.IsInstalled ? "下载并安装" : "下载并重启";
+
     /// <summary>手动查询不受后台检查开关限制。</summary>
     public ICommand CheckCommand { get; }
 
-    /// <summary>用户明确同意下载并重启后才运行。</summary>
+    /// <summary>用户明确同意下载并安装或重启后才运行。</summary>
     public ICommand InstallCommand { get; }
 
     /// <summary>打开固定仓库的对应发布页，供手动下载或查阅完整说明。</summary>
@@ -82,6 +93,9 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(8), lifetime.Token);
+            // 新版已正常运行再清理上次交接的安装包，关闭自动检查也照常清理。
+            if (Idle && WindowsInstaller.IsInstalled)
+                SetupLauncher.ClearPending();
             var initial = true;
             while (!lifetime.IsCancellationRequested)
             {
@@ -97,35 +111,61 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
     /// <summary>取消等待与尚未交接的网络操作，不阻塞程序退出。</summary>
     internal void Stop() => lifetime.Cancel();
 
-    /// <summary>串行查询正式版，自动检查失败保持安静，手动检查展示可操作的反馈。</summary>
+    /// <summary>手动操作优先查询正式版，自动检查失败保持安静，手动失败允许立即重试。</summary>
     /// <param name="automatic">是否来自后台计划。</param>
     /// <returns>检查和界面状态同步后完成。</returns>
     internal async Task CheckAsync(bool automatic = false)
     {
-        if (busy || client is null || lifetime.IsCancellationRequested) return;
-        busy = true;
+        if (client is null || lifetime.IsCancellationRequested) return;
+        if (automatic ? !Idle : !CanCheck) return;
+
+        // 先交接状态再取消旧请求，避免网络恢复后还要等启动时的请求超时。
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var previous = operation;
+        operation = request;
+        checkingAutomatically = automatic;
+        previous?.Cancel();
         if (!automatic)
         {
             release = null;
+            CanRetry = false;
             message = "正在检查更新…";
         }
         Refresh();
         try
         {
-            release = await client.CheckAsync(lifetime.Token);
-            message = release is null ? (automatic ? "" : "当前已是最新正式版。")
-                : CanInstall ? $"发现新版 v{release.Version} · 下载后将重启 PassVibe"
-                : $"发现新版 v{release.Version}，请前往 GitHub 下载对应版本。";
+            var latest = await client.CheckAsync(request.Token);
+            // 即使底层请求在取消时已经返回，旧结果也不能覆盖用户刚发起的手动检查。
+            if (request.IsCancellationRequested) return;
+            release = latest;
+            CanRetry = false;
+            if (release is null)
+                message = automatic ? "" : "当前已是最新正式版。";
+            else if (!CanInstall)
+                message = $"发现新版 v{release.Version}，请前往 GitHub 下载对应版本。";
+            else
+                message = WindowsInstaller.IsInstalled
+                    ? $"发现新版 v{release.Version}，下载后将退出并启动安装程序。"
+                    : $"发现新版 v{release.Version}，下载后将重启 PassVibe。";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            if (!automatic && !lifetime.IsCancellationRequested)
-                message = "无法检查更新，请稍后重试或访问 GitHub。";
+            if (!automatic && !request.IsCancellationRequested)
+            {
+                CanRetry = true;
+                message = ex is System.Net.Http.HttpRequestException or OperationCanceledException
+                    ? "无法检查更新，请检查网络连接后重试。"
+                    : "无法读取版本信息，请重试或访问 GitHub 发布页。";
+            }
         }
         finally
         {
-            busy = false;
-            Refresh();
+            if (operation == request)
+            {
+                operation = null;
+                checkingAutomatically = false;
+                Refresh();
+            }
         }
     }
 
@@ -133,19 +173,22 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
     /// <returns>准备失败则恢复按钮并保留手动下载入口。</returns>
     private async Task InstallAsync()
     {
-        if (busy || !CanInstall || client is null || release is not { } target || lifetime.IsCancellationRequested) return;
-        busy = true;
+        if (!Idle || !CanInstall || client is null || release is not { } target || lifetime.IsCancellationRequested) return;
+        using var download = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        operation = download;
         message = $"正在下载 v{target.Version}…";
         Refresh();
         var progress = new Progress<int>(percent =>
         {
-            if (!busy) return;
-            message = percent == 100 ? "正在校验并准备重启…" : $"正在下载 v{target.Version} · {percent}%";
+            // 失败后的重试可能已有新任务，丢弃上一轮排队的界面进度。
+            if (operation != download) return;
+            message = percent < 100 ? $"正在下载 v{target.Version} · {percent}%"
+                : WindowsInstaller.IsInstalled ? "正在校验并准备安装…" : "正在校验并准备重启…";
             PropertyChanged?.Invoke(this, new(nameof(Message)));
         });
         try
         {
-            await Task.Run(() => WindowsInstaller.PrepareAsync(client, target, progress, lifetime.Token));
+            await Task.Run(() => WindowsInstaller.PrepareAsync(client, target, progress, download.Token));
             shutdown!();
         }
         catch (Exception ex)
@@ -157,7 +200,7 @@ internal sealed class UpdateViewModel : INotifyPropertyChanged
                 System.Net.Http.HttpRequestException or OperationCanceledException => "下载失败或超时，请稍后重试。",
                 _ => "无法准备更新，请前往 GitHub 手动更新。"
             };
-            busy = false;
+            operation = null;
             Refresh();
         }
     }
