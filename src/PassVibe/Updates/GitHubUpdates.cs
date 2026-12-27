@@ -10,10 +10,16 @@ internal sealed class GitHubUpdates
     private const string Latest = "https://api.github.com/repos/NaChoFan/PassVibe/releases/latest";
     private static readonly HttpClient Shared = new() { MaxResponseContentBufferSize = 1024 * 1024 };
     private readonly HttpClient http;
+    private readonly bool installed;
 
     /// <summary>共用连接池，测试时可注入离线响应。</summary>
     /// <param name="http">调用方管理的 HTTP 客户端，默认使用进程共享实例。</param>
-    internal GitHubUpdates(HttpClient? http = null) => this.http = http ?? Shared;
+    /// <param name="installed">离线测试可指定安装方式；实际运行时根据所在目录和安装标记判断。</param>
+    internal GitHubUpdates(HttpClient? http = null, bool? installed = null)
+    {
+        this.http = http ?? Shared;
+        this.installed = installed ?? WindowsInstaller.IsInstalled;
+    }
 
     /// <summary>取应用自身程序集的前三段版本号，避免把生成修订号用于正式版比较。</summary>
     internal static Version Current { get; } = Version.Parse(typeof(GitHubUpdates).Assembly.GetName().Version!.ToString(3));
@@ -29,6 +35,8 @@ internal sealed class GitHubUpdates
         using var request = new HttpRequestMessage(HttpMethod.Get, Latest);
         request.Headers.UserAgent.ParseAdd("PassVibe");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        // 网络刚恢复时也要重新验证正式版，避免中间缓存直接重放之前的响应。
+        request.Headers.CacheControl = new() { NoCache = true };
         using var response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false));
@@ -44,10 +52,10 @@ internal sealed class GitHubUpdates
             return null;
 
         var notes = root.TryGetProperty("body", out var body) ? body.GetString()?.Trim() ?? "" : "";
-        var release = new AppRelease(version, notes.Length > 500 ? notes[..500] + "…" : notes);
+        var release = new AppRelease(version, notes.Length > 500 ? notes[..500] + "…" : notes, IsSetup: installed);
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
-            if (asset.GetProperty("name").GetString() != $"PassVibe-{version}-win-x64.zip"
+            if (asset.GetProperty("name").GetString() != release.FileName
                 || asset.GetProperty("state").GetString() != "uploaded"
                 || !asset.TryGetProperty("digest", out var digest)
                 || digest.GetString() is not { Length: 71 } hash
@@ -70,7 +78,7 @@ internal sealed class GitHubUpdates
     /// <exception cref="InvalidDataException">缺失校验信息、大小异常或摘要不匹配。</exception>
     internal async Task DownloadAsync(AppRelease release, Stream destination, IProgress<int> progress, CancellationToken token)
     {
-        if (release.Sha256 is null || release.Size <= 0)
+        if (release.IsSetup != installed || release.Sha256 is null || release.Size <= 0)
             throw new InvalidDataException("缺少更新包校验信息。");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(10));

@@ -23,20 +23,22 @@ jobs:
         with:
           persist-credentials: false
       - run: python .github/owner-release/test_control.py -v
+      - run: python .github/owner-release/test_macos.py -v
 
   plan:
     if: >-
-      github.actor_id == '33485438' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      github.actor_id == '33485438' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'push' && !github.event.forced &&
-         contains(github.event.head_commit.message, '/codex 发布')))
+         contains(github.event.head_commit.message, '/codex 发布')))))
     permissions:
       contents: read
       pull-requests: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      version: ${{ steps.plan.outputs.version }}
+      version: ${{ steps.plan.outputs.version || steps.preview.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -44,9 +46,14 @@ jobs:
           fetch-depth: 0
       - run: python .github/owner-release/test_control.py -v
       - id: plan
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python -I .github/owner-release/control.py plan
+      - id: preview
+        if: github.event_name == 'pull_request'
+        run: |
+          python -I -c 'import xml.etree.ElementTree as ET; print("version=" + ET.parse("src/PassVibe/PassVibe.csproj").findtext("PropertyGroup/Version"))' >> "$GITHUB_OUTPUT"
 
   package:
     needs: plan
@@ -72,22 +79,31 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: 10.0.x
       - name: Test and package without release credentials
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           New-Item -ItemType Directory -Path dist-release | Out-Null
-          if ($IsWindows) { dotnet test tests/PassVibe.Tests/PassVibe.Tests.csproj -c Release -m:1 }
           dotnet publish src/PassVibe/PassVibe.csproj -c Release -r $env:RID --self-contained true -m:1 -p:Version=$env:VERSION -p:DebugType=None -o delivery
-          if ($IsWindows -and !(Get-ChildItem delivery -Filter '*.exe')) { throw 'Missing executable' }
-          if (!$IsWindows) { chmod +x ./delivery/PassVibe }
-          if (Test-Path LICENSE) { Copy-Item LICENSE delivery/LICENSE.txt }
-          python3 -c "import shutil; shutil.make_archive('dist-release/PassVibe-$env:VERSION-$env:RID', 'zip', 'delivery')" 
+          if ($IsWindows) {
+            python .github/owner-release/collect-licenses.py delivery
+            $tools = Join-Path $env:RUNNER_TEMP 'inno'
+            & ./.github/owner-release/get-compiler.ps1 -Destination $tools
+            $compiler = Join-Path $tools 'compiler/ISCC.exe'
+            $env:PASSVIBE_PACKAGES = (Resolve-Path dist-release).Path
+            & ./.github/owner-release/package-windows.ps1 -Version $env:VERSION -SourceDir delivery -OutputDir dist-release -Compiler $compiler
+            # GitHub 托管虚拟机没有真实音频端点。设备相关用例在本地 Windows 执行。
+            dotnet test tests/PassVibe.Tests/PassVibe.Tests.csproj -c Release -m:1 -p:Version=$env:VERSION --filter "TestCategory!=WindowsAudio"
+            $setup = Join-Path $env:PASSVIBE_PACKAGES "PassVibe-$env:VERSION-win-x64-setup.exe"
+            & ./.github/owner-release/test-installer.ps1 -Version $env:VERSION -Setup $setup -Compiler $compiler -SourceDir (Resolve-Path delivery).Path
+          } else {
+            python3 .github/owner-release/collect-licenses.py delivery
+            python3 .github/owner-release/package-macos.py delivery dist-release $env:VERSION $env:RID
+          }
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event_name != 'pull_request'
         with:
           name: delivery-${{ matrix.rid }}-${{ github.run_attempt }}
           path: dist-release/

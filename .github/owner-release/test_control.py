@@ -52,13 +52,15 @@ class ReleaseTests(unittest.TestCase):
     def test_assets(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
-            required = {"required": [r"app\.zip", r"test\.msi"]}
-            (folder / "app.zip").write_bytes(b"zip")
+            required = {"required": ["app-{version}.zip", "app-{version}-setup.exe"]}
+            (folder / "app-1.2.0.zip").write_bytes(b"zip")
             with self.assertRaises(ValueError):
-                c.assets(folder, required)
-            (folder / "test.msi").write_bytes(b"msi")
-            self.assertEqual(len(c.assets(folder, required)), 3)
-            self.assertIn("app.zip", (folder / "SHA256SUMS.txt").read_text())
+                c.assets(folder, required, "1.2.0")
+            (folder / "app-1.2.0-setup.exe").write_bytes(b"setup")
+            with self.assertRaises(ValueError):
+                c.assets(folder, required, "1.2.1")
+            self.assertEqual(len(c.assets(folder, required, "1.2.0")), 3)
+            self.assertIn("app-1.2.0.zip", (folder / "SHA256SUMS.txt").read_text())
 
     def test_notes(self):
         with patch.dict(os.environ, GITHUB_REPOSITORY="org/repo", GITHUB_SERVER_URL="https://github.com"), \

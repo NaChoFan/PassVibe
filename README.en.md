@@ -64,11 +64,13 @@ After hiding the window, right-click the tray icon to pause ducking, reopen sett
 
 ## Updates
 
-Use the manual check button at the bottom of Settings or click the version at the top. Results appear above the status bar. By default, PassVibe checks for a stable GitHub release about eight seconds after startup and every 24 hours while running. Manual checks still work with automatic checks turned off. Downloads require your confirmation.
+Use **检查更新** beside the automatic update switch or click the version at the top of Settings. Results appear above the status bar. By default, PassVibe checks for a stable GitHub release about eight seconds after startup and every 24 hours while running. A manual check works even if automatic checks are off or still waiting for a connection. After a network failure, click **重新检查** to retry immediately. Downloads require confirmation.
 
-On Windows x64, keep the self-contained release in its own `PassVibe` folder. The download and restart button verifies the size, GitHub SHA-256 digest and assembly version before restoring media volume and exiting. The previous folder remains beside the new one as `PassVibe.backup-<timestamp>`. The helper attempts to roll back if the new process exits within five seconds. You can remove the backup after verifying the update.
+**Windows x64 installer** — Run `PassVibe-<version>-win-x64-setup.exe` for a per-user install in `%LOCALAPPDATA%\Programs\PassVibe`. Launch from Start and uninstall from Installed apps. To switch from portable, quit the old copy from the tray first. Settings are shared and retained. Re-enable login startup in the new copy if needed. Use **下载并安装** for future upgrades. PassVibe checks the file size, GitHub SHA-256 digest, installer identity and version before handing off to Setup. Never replace the application executable with the installer.
 
-Use the GitHub release page for macOS, nonstandard installations, missing digests, or the first upgrade from v1.0.1.
+**Windows x64 portable** — Extract all of `PassVibe-<version>-win-x64.zip` to its own `PassVibe` folder outside the install and settings directories. Users on v1.1.x can still click the version at the top to update via ZIP. **下载并重启** verifies the size, digest, layout and assembly version before replacing the folder. The helper retains a sibling backup and attempts rollback if the new process exits within five seconds.
+
+Use the [latest release](https://github.com/NaChoFan/PassVibe/releases/latest) for macOS, nonstandard installations, missing digests or the first upgrade from v1.0.x. Choose osx-arm64 for Apple silicon or osx-x64 for Intel and move PassVibe.app to Applications. Checksums are in `SHA256SUMS.txt`. Windows packages are unsigned. Mac builds lack Developer ID signing and notarization.
 
 ## 🛠️ Build & Test from Source
 
@@ -82,11 +84,11 @@ dotnet build .\src\PassVibe\PassVibe.csproj -c Release
 dotnet test .\tests\PassVibe.Tests\PassVibe.Tests.csproj -c Release
 
 # Publish Windows (x64)
-dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r win-x64 --self-contained false -o .\publish\win-x64
+dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r win-x64 --self-contained true -o .\publish\win-x64
 
 # Publish macOS (Apple Silicon / Intel)
-dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-arm64 --self-contained false -o .\publish\osx-arm64
-dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-x64 --self-contained false -o .\publish\osx-x64
+dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-arm64 --self-contained true -o .\publish\osx-arm64
+dotnet publish .\src\PassVibe\PassVibe.csproj -c Release -r osx-x64 --self-contained true -o .\publish\osx-x64
 ```
 
 Read-only device diagnostics (does not open microphones or touch session volumes):

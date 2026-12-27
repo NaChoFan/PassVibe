@@ -3,8 +3,9 @@
   "product": "PassVibe",
   "initial": "1.0.0",
   "required": [
-    "PassVibe-.*-win-x64\\.zip",
-    "PassVibe-.*-osx-x64\\.zip",
-    "PassVibe-.*-osx-arm64\\.zip"
+    "PassVibe-{version}-win-x64-setup.exe",
+    "PassVibe-{version}-win-x64.zip",
+    "PassVibe-{version}-osx-x64.zip",
+    "PassVibe-{version}-osx-arm64.zip"
   ]
 }

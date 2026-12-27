@@ -136,11 +136,16 @@
                 <TextBlock Text="{Binding Updates.Notes}" IsVisible="{Binding Updates.HasNotes}"
                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="4"
                            FontSize="12" Foreground="{StaticResource BrandMutedBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="10" IsEnabled="{Binding Updates.Idle}">
-                    <atom:Button Content="下载并重启" SizeType="Small"
-                                 IsVisible="{Binding Updates.CanInstall}" Command="{Binding Updates.InstallCommand}" />
-                    <Button Classes="inline-link" Content="GitHub 发布页" Command="{Binding Updates.OpenPageCommand}" />
-                    <Button Classes="inline-link" Content="收起" Command="{Binding Updates.DismissCommand}" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <atom:Button Content="重新检查" SizeType="Small" IsVisible="{Binding Updates.CanRetry}"
+                                 IsEnabled="{Binding Updates.CanCheck}" Command="{Binding Updates.CheckCommand}" />
+                    <atom:Button Content="{Binding Updates.InstallLabel}" SizeType="Small"
+                                 IsVisible="{Binding Updates.CanInstall}" IsEnabled="{Binding Updates.Idle}"
+                                 Command="{Binding Updates.InstallCommand}" />
+                    <Button Classes="inline-link" Content="GitHub 发布页" IsEnabled="{Binding Updates.Idle}"
+                            Command="{Binding Updates.OpenPageCommand}" />
+                    <Button Classes="inline-link" Content="收起" IsEnabled="{Binding Updates.Idle}"
+                            Command="{Binding Updates.DismissCommand}" />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -160,7 +165,7 @@
                         <Button Classes="inline-link" FontSize="12"
                                 Content="{Binding Updates.CheckLabel}"
                                 Command="{Binding Updates.CheckCommand}"
-                                IsEnabled="{Binding Updates.Idle}"
+                                IsEnabled="{Binding Updates.CanCheck}"
                                 VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -508,10 +513,12 @@
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                         <TextBlock Text="自动检查更新" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{StaticResource BrandInkBrush}" VerticalAlignment="Center" />
-                        <atom:Button Grid.Column="1" Content="手动检查更新" SizeType="Small"
-                                     Command="{Binding Updates.CheckCommand}" IsEnabled="{Binding Updates.Idle}"
+                        <atom:Button Grid.Column="1" Content="检查更新" SizeType="Small"
+                                     ToolTip.Tip="关闭自动检查后仍可手动检查"
+                                     Command="{Binding Updates.CheckCommand}" IsEnabled="{Binding Updates.CanCheck}"
                                      VerticalAlignment="Center" />
                         <atom:ToggleSwitch Grid.Column="2" SizeType="Small" VerticalAlignment="Center"
+                                           ToolTip.Tip="启动后及每天检查 GitHub 正式版，确认后才下载"
                                            IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}" />
                     </Grid>
                 </Border>
