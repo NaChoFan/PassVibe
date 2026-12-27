@@ -27,7 +27,11 @@ SetupMutex=Local\PassVibe.Setup
 CloseApplications=no
 RestartApplications=no
 WizardStyle=modern
+#ifdef SmokeTest
+Compression=zip/1
+#else
 Compression=lzma2/normal
+#endif
 SolidCompression=yes
 OutputDir={#OutputDir}
 OutputBaseFilename={#SetupName}
@@ -47,7 +51,7 @@ Type: files; Name: "{app}\PassVibe.installed"
 Type: dirifempty; Name: "{app}"
 
 [Icons]
-Name: "{userprograms}\通透律动 PassVibe"; Filename: "{app}\PassVibe.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\PassVibe"; Filename: "{app}\PassVibe.exe"; WorkingDir: "{app}"; Comment: "通透律动 PassVibe"
 
 [Run]
 Filename: "{app}\PassVibe.exe"; Description: "启动通透律动 PassVibe"; Flags: nowait postinstall skipifsilent

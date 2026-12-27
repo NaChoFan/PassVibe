@@ -16,7 +16,7 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 
 $root = Join-Path $env:LOCALAPPDATA 'Programs\PassVibe'
 $settings = Join-Path $env:LOCALAPPDATA 'PassVibe\settings.json'
-$shortcut = Join-Path ([Environment]::GetFolderPath('Programs', 'DoNotVerify')) '通透律动 PassVibe.lnk'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Programs', 'DoNotVerify')) 'PassVibe.lnk'
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NaChoFan.PassVibe_is1'
 foreach ($path in $root, $settings, $shortcut, $uninstallKey) {
     if (Test-Path -LiteralPath $path) { throw "测试环境已有 PassVibe 数据，停止运行 $path" }
@@ -27,7 +27,7 @@ $scratch = Join-Path $env:RUNNER_TEMP ('installer-test-' + [guid]::NewGuid().ToS
 $previous = Join-Path $scratch 'previous'
 $previousSetup = Join-Path $scratch 'PassVibe-0.0.1-win-x64-setup.exe'
 dotnet publish src/PassVibe/PassVibe.csproj -c Release -r win-x64 --self-contained true -m:1 -p:Version=0.0.1 -p:DebugType=None -o $previous
-& $Compiler /Qp /DAppVersion=0.0.1 "/DSourceDir=$previous" "/DOutputDir=$scratch" (Join-Path $PSScriptRoot 'PassVibe.iss')
+& $Compiler /Q /DSmokeTest /DAppVersion=0.0.1 "/DSourceDir=$previous" "/DOutputDir=$scratch" (Join-Path $PSScriptRoot 'PassVibe.iss')
 
 function Invoke-InstallerCheck([string]$Step, [string]$File, [int]$ExpectedExit = 0) {
     Write-Host "测试 $Step"
@@ -75,9 +75,10 @@ function Assert-InstalledVersion([string]$Expected, [string]$BuildDir) {
         if (!(Test-Path -LiteralPath (Join-Path $root $item) -PathType Leaf)) { throw "缺少 $item" }
     }
     $shell = New-Object -ComObject WScript.Shell
-    if (!(Test-Path -LiteralPath $shortcut) -or
-        $shell.CreateShortcut($shortcut).TargetPath -ne (Join-Path $root 'PassVibe.exe')) {
-        throw '开始菜单快捷方式缺失或指向错误的程序。'
+    $target = if (Test-Path -LiteralPath $shortcut) { $shell.CreateShortcut($shortcut).TargetPath }
+    if ($target -ne (Join-Path $root 'PassVibe.exe')) {
+        Get-ChildItem -LiteralPath $scratch -Filter '*.log' | Select-String -Pattern 'shortcut|\.lnk|icon'
+        throw "开始菜单快捷方式 $shortcut 实际指向 '$target'，预期 $root\PassVibe.exe。"
     }
     Assert-SettingsPreserved
 }

@@ -68,9 +68,11 @@ def bundle(delivery, app, version, arch):
             shutil.copyfile(file, target)
             target.chmod(0o755)
             subprocess.run(["lipo", target, "-verify_arch", arch], check=True)
-            # Sign each native dependency first. Signing the bundle below signs its main executable.
-            if name != "PassVibe":
-                subprocess.run(["codesign", "--force", "--sign", "-", target], check=True)
+            # Preserve valid publisher signatures on runtime binaries. Sign only unsigned or
+            # modified dependencies locally; the app host is signed with the bundle below.
+            if name != "PassVibe" and subprocess.run(
+                    ["codesign", "--verify", "--strict", target], stderr=subprocess.PIPE).returncode:
+                subprocess.run(["codesign", "--force", "--timestamp=none", "--sign", "-", target], check=True)
             if target.parent == frameworks:
                 # .NET resolves app-local libraries beside the host or the resolved assembly.
                 for folder in (mac, resources):
@@ -82,7 +84,7 @@ def bundle(delivery, app, version, arch):
             if name != "licenses":
                 (mac / name).symlink_to(Path("../Resources") / name)
     write_metadata(contents, version)
-    subprocess.run(["codesign", "--force", "--sign", "-", app], check=True)
+    subprocess.run(["codesign", "--force", "--timestamp=none", "--sign", "-", app], check=True)
 
 
 def package(delivery, output, version, rid):
