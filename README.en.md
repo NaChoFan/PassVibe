@@ -10,6 +10,7 @@ A cross-platform smart audio ducking utility built with **.NET 10, Avalonia 12, 
 [![Avalonia + AtomUI](https://img.shields.io/badge/UI-Avalonia%2012%20%2B%20AtomUI-1677FF)](https://github.com/AtomUI/AtomUI)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-176548)](#platform-support)
 [![Privacy](https://img.shields.io/badge/Audio-100%25%20Local%20VAD-2E8B57)](#privacy)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-22C55E)](LICENSE)
 
 [简体中文](README.md) · **English**
 
@@ -105,7 +106,7 @@ All audio processing runs locally in RAM. The local `settings.json` contains dev
 
 ## Project License
 
-PassVibe's original code is available under the [MIT License](LICENSE). The third-party components and model below retain their respective licenses.
+The original code of PassVibe is source-available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Section 2 excludes Anthropic and other specified parties. See the license for the full terms of use, modification and redistribution. The third-party components and model below retain their respective licenses.
 
 ## 🙏 Third-Party Components and Licenses
 

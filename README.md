@@ -10,6 +10,7 @@
 [![Avalonia + AtomUI](https://img.shields.io/badge/UI-Avalonia%2012%20%2B%20AtomUI-1677FF)](https://github.com/AtomUI/AtomUI)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-176548)](#平台能力矩阵)
 [![Privacy](https://img.shields.io/badge/Audio-100%25%20Local%20VAD-2E8B57)](#隐私与安全)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-22C55E)](LICENSE)
 
 **简体中文** · [English](README.en.md)
 
@@ -163,7 +164,7 @@ tests/PassVibe.Tests/   # 包络控制、检测逻辑、MVVM、macOS 后端与 W
 
 ## 项目许可
 
-PassVibe 的原创代码采用 [MIT 许可证](LICENSE)。下列第三方组件和模型各自遵循其上游许可。
+PassVibe 的原创代码采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 许可公开源码。第 2 条明确排除 Anthropic 等特定主体。使用、修改和再分发须遵守完整许可条款。下列第三方组件和模型各自遵循其上游许可。
 
 ## 🙏 第三方组件与许可
 
